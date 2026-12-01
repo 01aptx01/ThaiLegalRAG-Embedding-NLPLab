@@ -1,14 +1,14 @@
 :root {
   font-family: Inter, "Noto Sans Thai", Tahoma, system-ui, sans-serif;
-  color: #1f2b25;
-  background: #f5f7f4;
+  color: #321d18;
+  background: #f9f7f2;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   font-weight: 400;
-  --green: #264c3b;
-  --green2: #edf4ef;
-  --border: #e3e9e4;
-  --muted: #718077;
+  --brick: #943f2d;
+  --brick-light: #f9e9c5;
+  --border: #efeadd;
+  --muted: #887569;
 }
 * {
   box-sizing: border-box;
@@ -47,7 +47,7 @@ button {
   gap: 10px;
   padding: 1px 9px 31px;
   text-decoration: none;
-  color: #1e3127;
+  color: #351f1a;
   font-size: 17px;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -58,7 +58,7 @@ button {
   display: grid;
   place-items: center;
   color: white;
-  background: #263d32;
+  background: #943f2d;
   border-radius: 10px;
   font-size: 21px;
 }
@@ -66,13 +66,13 @@ button {
   display: block;
   font-size: 9px;
   letter-spacing: 0.13em;
-  color: #8a968d;
+  color: #9e8d82;
   font-weight: 700;
 }
 .navlabel,
 .minihead,
 .eyebrow {
-  color: #829087;
+  color: #98867a;
   font-weight: 700;
   font-size: 10px;
   letter-spacing: 0.13em;
@@ -87,16 +87,16 @@ button {
   padding: 10px 12px;
   border-radius: 9px;
   text-decoration: none;
-  color: #66736b;
+  color: #7b6a5e;
   font-size: 14px;
   margin: 2px 0;
 }
 .navlink:hover {
-  background: #f4f7f4;
+  background: #f9f7f2;
 }
 .navlink.active {
-  background: var(--green2);
-  color: #254d39;
+  background: var(--brick-light);
+  color: #502a22;
   font-weight: 700;
 }
 .navicon {
@@ -107,21 +107,21 @@ button {
 .navcount {
   margin-left: auto;
   font-size: 11px;
-  background: #e4eee7;
+  background: #f1ece1;
   padding: 1px 7px;
   border-radius: 99px;
 }
 .sidebar-foot {
   margin-top: auto;
-  border-top: 1px solid #edf0ed;
+  border-top: 1px solid #f4f1e9;
   padding: 15px 10px 0;
-  color: #69766e;
+  color: #7e6d61;
   font-size: 11px;
 }
 .sidebar-foot small {
   display: block;
   padding: 12px 0 0;
-  color: #99a39c;
+  color: #ab9b91;
   font-size: 9px;
   letter-spacing: 0.12em;
 }
@@ -134,8 +134,8 @@ button {
   margin-right: 7px;
 }
 .pulse.ready {
-  background: #4e9a69;
-  box-shadow: 0 0 0 3px #e4f2e8;
+  background: #a05848;
+  box-shadow: 0 0 0 3px #f6efe0;
 }
 .main {
   min-width: 0;
@@ -147,7 +147,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: #7c8880;
+  color: #927f72;
   font-size: 12px;
 }
 .api-status {
@@ -184,7 +184,7 @@ button {
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 12px;
-  box-shadow: 0 2px 6px #243a2e08;
+  box-shadow: 0 2px 6px #3f251f08;
 }
 .formcard {
   padding: 21px 22px;
@@ -216,16 +216,16 @@ button {
   width: 27px;
   height: 27px;
   border-radius: 8px;
-  background: #edf4ef;
-  color: #315c44;
+  background: #f9e9c5;
+  color: #853c2b;
   font-weight: 800;
   font-size: 10px;
 }
 .quiet-chip {
   font-size: 9px;
   letter-spacing: 0.1em;
-  color: #77867c;
-  background: #f4f6f4;
+  color: #8f7b6e;
+  background: #f9f6f2;
   padding: 5px 8px;
   border-radius: 5px;
   font-weight: 700;
@@ -239,10 +239,10 @@ button {
 .formcard textarea,
 .formcard select {
   width: 100%;
-  background: #fcfdfc;
-  border: 1px solid #dce4de;
+  background: #fdfdfc;
+  border: 1px solid #ebe4d5;
   border-radius: 8px;
-  color: #25332b;
+  color: #322b26;
   padding: 11px 12px;
   outline: none;
 }
@@ -252,16 +252,16 @@ button {
 }
 .formcard textarea:focus,
 .formcard select:focus {
-  border-color: #75a386;
-  box-shadow: 0 0 0 3px #e4f0e8;
+  border-color: #b47364;
+  box-shadow: 0 0 0 3px #f4eee0;
 }
 .formcard textarea::placeholder {
-  color: #9aa69e;
+  color: #ac9e94;
 }
 .inputmeta {
   display: flex;
   justify-content: space-between;
-  color: #8a968f;
+  color: #9e8d82;
   font-size: 10px;
   margin-top: 5px;
 }
@@ -277,15 +277,15 @@ button {
 .btn-primary {
   border: 0;
   border-radius: 7px;
-  background: #294f3d;
+  background: #943f2d;
   color: #fff;
   padding: 10px 14px;
   font-size: 12px;
   font-weight: 700;
-  box-shadow: 0 2px 3px #1e432d18;
+  box-shadow: 0 2px 3px #46231b18;
 }
 .btn-primary:hover {
-  background: #1f402f;
+  background: #773021;
 }
 .btn-primary:disabled {
   opacity: 0.55;
@@ -297,14 +297,14 @@ button {
 .btn-quiet,
 .btn-danger {
   background: #fff;
-  border: 1px solid #dfe6e0;
-  color: #5d6a62;
+  border: 1px solid #ece6d9;
+  color: #706157;
   border-radius: 7px;
   padding: 9px 12px;
   font-size: 11px;
 }
 .btn-quiet:hover {
-  background: #f7f9f7;
+  background: #faf9f6;
 }
 .btn-quiet:disabled {
   opacity: 0.45;
@@ -332,26 +332,26 @@ button {
 .systemrow {
   display: flex;
   justify-content: space-between;
-  border-top: 1px solid #eff2ef;
+  border-top: 1px solid #f6f3eb;
   padding: 9px 0;
   font-size: 11px;
-  color: #78847c;
+  color: #8e7b6e;
 }
 .systemrow b {
-  color: #39483e;
+  color: #493f38;
   font-weight: 600;
 }
 .notice-card {
-  background: #eef4ef;
-  border: 1px solid #e1ebe3;
+  background: #f6f3ec;
+  border: 1px solid #efeadd;
   border-radius: 10px;
   padding: 15px;
-  color: #31523e;
+  color: #58332b;
   font-size: 12px;
 }
 .notice-card p {
   margin: 6px 0 0;
-  color: #617467;
+  color: #78685d;
   font-size: 11px;
 }
 .answer-card {
@@ -374,7 +374,7 @@ button {
 .inference-output h3 {
   margin: 0 0 6px;
   font-size: 0.875rem;
-  color: #405649;
+  color: #554941;
 }
 .inference-output p,
 .inference-answer {
@@ -397,11 +397,11 @@ button {
   padding: 11px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #f7faf8;
+  background: #fbf9f6;
   scroll-margin-top: 18px;
 }
 .legal-citation:focus {
-  outline: 2px solid #357554;
+  outline: 2px solid #7a3e30;
 }
 .legal-citation header {
   display: flex;
@@ -412,7 +412,7 @@ button {
   font-size: 0.875rem;
 }
 .legal-citation code {
-  color: #3b6750;
+  color: #6d3f35;
 }
 .inference-raw {
   margin: 8px 0;
@@ -426,13 +426,13 @@ button {
 .answer-meta {
   display: flex;
   gap: 13px;
-  color: #89958d;
+  color: #9e8c80;
   font-size: 10px;
-  border-bottom: 1px solid #edf0ed;
+  border-bottom: 1px solid #f4f1e9;
   padding: 9px 0 12px;
 }
 .evidence-details {
-  border-bottom: 1px solid #edf0ed;
+  border-bottom: 1px solid #f4f1e9;
 }
 .evidence-details summary {
   cursor: pointer;
@@ -440,7 +440,7 @@ button {
   padding: 12px 0;
   font-weight: 700;
   font-size: 11px;
-  color: #415347;
+  color: #544840;
 }
 .evidence-details summary::-webkit-details-marker {
   display: none;
@@ -448,7 +448,7 @@ button {
 .evidence-details summary:after {
   content: "＋";
   float: right;
-  color: #819087;
+  color: #988579;
 }
 .evidence-details[open] summary:after {
   content: "−";
@@ -457,15 +457,15 @@ button {
   float: right;
   margin-right: 10px;
   font-weight: 400;
-  color: #849087;
+  color: #99877b;
 }
 .evidence-list {
   padding: 0 0 12px;
 }
 .evidence {
   padding: 11px;
-  background: #f8faf8;
-  border: 1px solid #edf1ed;
+  background: #fbfaf7;
+  border: 1px solid #f5f1e9;
   border-radius: 7px;
   margin: 7px 0;
 }
@@ -476,12 +476,12 @@ button {
   font-size: 11px;
 }
 .cite {
-  color: #3a7653;
+  color: #7a4235;
   font-weight: 700;
 }
 .evidence p {
   font-size: 11px;
-  color: #67756c;
+  color: #7c6b60;
   line-height: 1.65;
   margin: 6px 0 0;
   white-space: pre-wrap;
@@ -494,11 +494,11 @@ button {
   font-size: 10px;
 }
 .tracegrid span {
-  color: #829087;
+  color: #98867a;
 }
 .tracegrid b {
   font-weight: 500;
-  color: #344339;
+  color: #433a34;
   overflow-wrap: anywhere;
 }
 .error-chip {
@@ -508,12 +508,12 @@ button {
 .empty-state {
   text-align: center;
   padding: 28px 15px;
-  color: #748178;
+  color: #8a776b;
 }
 .empty-state b {
   display: block;
   font-size: 12px;
-  color: #526157;
+  color: #65574e;
 }
 .empty-state p {
   font-size: 11px;
@@ -526,8 +526,8 @@ button {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: #f0f5f1;
-  color: #5b8067;
+  background: #f7f4ee;
+  color: #945547;
   font-size: 17px;
 }
 .small-empty {
@@ -542,26 +542,26 @@ button {
   display: flex !important;
   align-items: center;
   gap: 7px;
-  border: 1px solid #e2e8e3;
+  border: 1px solid #eee9dc;
   padding: 9px !important;
   border-radius: 7px;
   margin: 0 !important;
   cursor: pointer;
 }
 .method-option:has(input:checked) {
-  border-color: #9cb9a4;
-  background: #f4f8f4;
+  border-color: #bbad9a;
+  background: #f9f7f3;
 }
 .method-option input,
 .toggle input {
-  accent-color: #315c44;
+  accent-color: #5f372e;
 }
 .method-option span {
   font-size: 11px;
 }
 .method-option small {
   display: block;
-  color: #849087;
+  color: #99877b;
   font-weight: 400;
   font-size: 9px;
 }
@@ -575,7 +575,7 @@ button {
 }
 .toggle small {
   font-size: 10px;
-  color: #87938a;
+  color: #9c8a7e;
   font-weight: 400;
   margin-left: auto;
 }
@@ -616,21 +616,21 @@ table {
 }
 th {
   text-align: left;
-  color: #78867d;
-  background: #f7f9f7;
+  color: #907c6e;
+  background: #faf9f6;
   font-weight: 700;
 }
 th,
 td {
   padding: 9px 10px;
-  border-bottom: 1px solid #edf0ed;
+  border-bottom: 1px solid #f4f1e9;
 }
 td {
-  color: #526158;
+  color: #65574e;
 }
 .footnote {
   font-size: 10px;
-  color: #8a968e;
+  color: #9e8d82;
   margin: 10px 0 0;
 }
 .eval-card,
@@ -644,21 +644,21 @@ td {
   margin-top: 14px;
 }
 .history-list {
-  border-top: 1px solid #edf0ed;
+  border-top: 1px solid #f4f1e9;
 }
 .history-item {
   display: flex;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid #edf0ed;
+  border-bottom: 1px solid #f4f1e9;
   padding: 13px 2px;
 }
 .history-mark {
   width: 30px;
   height: 30px;
   border-radius: 8px;
-  background: #edf4ef;
-  color: #315c44;
+  background: #f9e9c5;
+  color: #853c2b;
   display: grid;
   place-items: center;
 }
@@ -675,18 +675,18 @@ td {
 }
 .history-body small {
   font-size: 10px;
-  color: #87928a;
+  color: #9b8a7e;
 }
 .history-ok {
   font-size: 10px;
-  color: #4e825e;
-  background: #eff6f0;
+  color: #8c5144;
+  background: #f8f5ed;
   padding: 4px 8px;
   border-radius: 99px;
 }
 .textlink {
   font-size: 11px;
-  color: #356746;
+  color: #6b3c31;
   text-decoration: none;
   display: inline-block;
   margin-top: 10px;
@@ -796,7 +796,7 @@ td {
 .cite-link {
   border: 0;
   background: transparent;
-  color: #3a7653;
+  color: #7a4235;
   font-weight: 700;
   font-size: 10px;
   padding: 0;
@@ -805,10 +805,10 @@ td {
   cursor: pointer;
 }
 .cite-link:hover {
-  color: #224832;
+  color: #4b271f;
 }
 .cite-link:focus-visible {
-  outline: 2px solid #75a386;
+  outline: 2px solid #b47364;
   outline-offset: 2px;
   border-radius: 3px;
 }

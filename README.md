@@ -32,9 +32,9 @@
 
 คลังที่ใช้คือชุด CCL จาก NitiBench หน่วยที่ค้นคือ **หนึ่งมาตราต่อหนึ่งรายการ** คำตอบบนหน้าเว็บใช้สำหรับทดลองกับคลังนี้ เมื่อนำข้อมูลไปอ้างอิง ให้ตรวจตัวบทฉบับปัจจุบันกับแหล่งทางการด้วย
 
-![หน้าเว็บ Thai Legal RAG ที่เชื่อมต่อ API และโหลดคลังกฎหมาย 5,127 มาตราแล้ว](docs/screenshots/overview.png)
+![หน้าเว็บ Thai Legal RAG ที่เชื่อมต่อ API และโหลดคลังกฎหมาย 5,127 มาตราแล้ว](docs/screenshots/overview.jpg)
 
-ภาพในเอกสารนี้จับจากแอปที่รันจริงบน CPU ในโหมด `--retrieval-only` โดยสร้างดัชนีด้วย `--no-dense` จึงใช้ Binary BoW, TF-IDF และ Word2Vec ได้ ส่วน BGE-M3 และ Typhoon ยังไม่เปิดใช้งาน ดู [ที่มาของภาพและผลทดลอง](docs/screenshots/README.md)
+ภาพหน้าเว็บใช้ธีมแดงอิฐและเหลืองครีม จับจากแอปที่รันจริงบน CPU ในโหมด `--retrieval-only` โดยสร้างดัชนีด้วย `--no-dense` จึงใช้ Binary BoW, TF-IDF และ Word2Vec ได้ ส่วน BGE-M3 และ Typhoon ยังไม่เปิดใช้งาน ดู [ที่มาของภาพและผลทดลอง](docs/screenshots/README.md)
 
 ## ผล pilot ล่าสุด
 
@@ -104,25 +104,25 @@ Cosine คือ $\frac{q\cdot d}{\lVert q\rVert_2\lVert d\rVert_2}$ เมื�
 
 พิมพ์คำถาม เลือกวิธีค้น และเปิดอ่านตัวบท เมื่อเปิด Generator จะกดรหัสอ้างอิงในคำตอบเพื่อกลับไปดูหลักฐานได้ ภาพนี้ค้นคำถาม “บุคคลบรรลุนิติภาวะเมื่ออายุเท่าใด” ด้วย TF-IDF และเปิดรายการหลักฐานที่ API ส่งกลับจริง
 
-![Playground หลังค้นด้วย TF-IDF พร้อมตัวบทและเลขมาตราที่ค้นได้](docs/screenshots/playground.png)
+![Playground หลังค้นด้วย TF-IDF พร้อมตัวบทและเลขมาตราที่ค้นได้](docs/screenshots/playground.jpg)
 
 ### Compare
 
 ส่งคำถามเดียวกันให้ Binary BoW, TF-IDF, Word2Vec หรือ BGE-M3 แล้วดูอันดับมาตราและเวลาที่ใช้แต่ละวิธี ภาพนี้เปรียบเทียบสามวิธีที่เปิดใช้งานบน CPU ส่วน R4 ยังไม่มีผลเพราะไม่ได้สร้างดัชนี BGE-M3
 
-![Compare แสดงผลค้นสามวิธีและตารางเปรียบเทียบรหัสมาตรากับเวลาค้นจริง](docs/screenshots/compare.png)
+![Compare แสดงผลค้นสามวิธีและตารางเปรียบเทียบรหัสมาตรากับเวลาค้นจริง](docs/screenshots/compare.jpg)
 
 ### Evaluate
 
-เปิดตารางคะแนนจากรอบทดลองที่บันทึกไว้ ภาพนี้ใช้ผลที่คำนวณจริงจากคำถาม pilot 40 ข้อด้วย seed 42 สำหรับสามวิธีบน CPU เป็นรอบสำหรับประกอบภาพ ไม่ใช่ผล benchmark ครบสี่วิธี มี [ผลรายข้อและ manifest](docs/screenshots/evaluation/) ให้ตรวจสอบ
+เปิดแดชบอร์ดคะแนนและ heatmap จากรอบทดลองที่บันทึกไว้ ภาพนี้ใช้ผลที่คำนวณจริงจากคำถาม pilot 40 ข้อด้วย seed 42 สำหรับสามวิธีบน CPU เป็นรอบสำหรับประกอบภาพ ไม่ใช่ผล benchmark ครบสี่วิธี มี [ผลรายข้อและ manifest](docs/screenshots/evaluation/) ให้ตรวจสอบ
 
-![Evaluate แสดง Recall, Hit, nDCG และ MRR จากรอบ pilot 40 ข้อสำหรับ R1 ถึง R3](docs/screenshots/evaluate.png)
+![Evaluate แสดง Recall, Hit, nDCG และ MRR จากรอบ pilot 40 ข้อสำหรับ R1 ถึง R3](docs/screenshots/evaluate.jpg)
 
 ### History
 
 เก็บรายการที่เพิ่งรันระหว่างเปิดหน้านั้น ภาพนี้แสดงคำถามจาก Playground และ Compare ที่รันก่อนจับภาพ ประวัติอยู่เฉพาะ session และหายเมื่อรีเฟรชหรือปิดหน้า
 
-![History แสดงประวัติการค้นและการเปรียบเทียบที่เพิ่งรันใน session เดียวกัน](docs/screenshots/history.png)
+![History แสดงประวัติการค้นและการเปรียบเทียบที่เพิ่งรันใน session เดียวกัน](docs/screenshots/history.jpg)
 
 นอกจากหน้าเว็บ ยังมี **คำสั่งทดลอง** สำหรับรันบนชุดคำถามที่มีคำตอบและมาตราอ้างอิง บันทึกผลรายข้อ และส่งออกไฟล์ให้คนตรวจคำตอบโดยซ่อนชื่อวิธีค้น ดู [การทดลองและการประเมินผล](docs/evaluation.md)
 
@@ -144,10 +144,6 @@ thai-legal-rag-web serve --retrieval-only --device cpu
 
 เปิด [http://127.0.0.1:8000](http://127.0.0.1:8000) ดัชนีที่สร้างแล้วใช้ซ้ำได้ ครั้งถัดไปเริ่มที่คำสั่ง `serve` ได้เลย สำหรับ PowerShell หรือการเปิด BGE-M3 และ Typhoon ดู [คู่มือเริ่มใช้งาน](docs/getting-started.md)
 
-![ผลคำสั่ง build หน้าเว็บและสร้างดัชนีจริงบน CPU จากคลัง 5,127 มาตรา](docs/screenshots/getting-started.png)
-
-ภาพผลคำสั่งด้านบนจัดรูปจาก stdout จริง โดยเลือกบรรทัดสำคัญของการสร้างดัชนีเพื่อให้อ่านง่าย
-
 ## วิธีใช้งาน
 
 | อยากทำอะไร | อ่านที่ไหน |
@@ -161,7 +157,7 @@ thai-legal-rag-web serve --retrieval-only --device cpu
 
 ดูหน้าที่ของแต่ละโฟลเดอร์และไฟล์ใน [โครงสร้างโปรเจกต์](docs/repository-structure.md) และดูตารางเทียบเซลล์กับโค้ด Python ใน [สารบัญเอกสาร](docs/README.md#เทียบกับ-notebook-ต้นฉบับ)
 
-![Trace ของผลค้นจริง แสดงรหัสมาตราที่ค้นได้และช่องติดตาม prompt, citation และ token](docs/screenshots/trace.png)
+![Trace ของผลค้นจริง แสดงรหัสมาตราที่ค้นได้และช่องติดตาม prompt, citation และ token](docs/screenshots/trace.jpg)
 
 เปิด “Trace และการใช้ token” ใต้ผลลัพธ์เพื่อตามรหัสมาตรา ภาพนี้ใช้โหมดค้นอย่างเดียว จึงมี Top IDs ส่วน prompt, citation และ token ยังไม่มีค่า
 
@@ -174,10 +170,6 @@ thai-legal-rag-web serve --retrieval-only --device cpu
 | โฟลเดอร์ดัชนีและผลทดลองที่จะแสดงบนหน้าเว็บ | `thai-legal-rag-web serve --help` |
 | รุ่นข้อมูลและโมเดลที่ใช้จริง | `manifest.json` ในโฟลเดอร์ผลรันหรือโฟลเดอร์ดัชนี |
 
-![ผลคำสั่ง serve --help แสดงตัวเลือกดัชนี ผลประเมิน อุปกรณ์ และโหมดค้นอย่างเดียว](docs/screenshots/configuration.png)
-
-ภาพนี้จัดรูปจากผลคำสั่ง `thai-legal-rag-web serve --help` ที่รันจริง
-
 ## ร่วมพัฒนา
 
 เมื่อต้องแก้วิธีค้นหรือเกณฑ์วัดผล ให้อธิบายใน Pull Request ว่ากระทบไฟล์ผลรันและการเทียบกับผลเดิมอย่างไร ถ้าแจ้งปัญหาการรัน ให้แนบคำสั่ง ข้อความผิดพลาด และรุ่นข้อมูลหรือโมเดลจาก `manifest.json` หากมี
@@ -186,10 +178,6 @@ thai-legal-rag-web serve --retrieval-only --device cpu
 python -m unittest discover -s tests -v
 npm --prefix frontend run build
 ```
-
-![ผลทดสอบเดิมผ่าน 32 ข้อและ build หน้าเว็บสำเร็จจากการรันจริง](docs/screenshots/contributing.png)
-
-ภาพนี้แสดงบางรายชื่อการทดสอบ พร้อมสรุปผลจริงทั้ง 32 ข้อและผล build หน้าเว็บ
 
 ## สัญญาอนุญาตและแหล่งข้อมูล
 

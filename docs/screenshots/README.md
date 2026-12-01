@@ -2,29 +2,27 @@
 
 [คู่มือหลัก](../README.md) · [หน้าเว็บและ API](../inference-web.md)
 
-ภาพหน้าเว็บจับด้วย Chromium/Playwright จาก frontend และ FastAPI ของ repo ที่รันจริง ไม่มีการแทน API response หรือใส่คำตอบจำลองในหน้าเว็บ ส่วนภาพผลคำสั่งเป็นภาพของข้อความจริงที่จัดรูปให้อ่านง่าย ไม่ใช่ภาพจากโปรแกรม Terminal
+ภาพหน้าเว็บชุดปัจจุบันจับเมื่อ 2 ธันวาคม 2026 จาก frontend และ FastAPI ที่รันจริง โดยใช้ธีมแดงอิฐและเหลืองครีม ไม่มีการแทน API response หรือใส่คำตอบจำลองในหน้าเว็บ
 
 ## สภาพแวดล้อมที่ใช้
 
-- โค้ดอ้างอิง commit `392109054adae83ae0f42a2d2dd6a11401bc3f16`
-- Python 3.12, Node.js 24.22.1, CPU, `--retrieval-only`, ดัชนี `--no-dense`
+- โค้ดอ้างอิง commit `b2fa988` พร้อมการแก้ CSS ธีมสีใน working tree
+- Python 3.12.16, CPU, `--retrieval-only`, ดัชนี `--no-dense`
+- ใช้ JavaScript จาก frontend build ที่มีอยู่ และใช้ CSS ปัจจุบันจาก source ในโฟลเดอร์ชั่วคราวสำหรับจับภาพ
 - คลัง CCL 5,127 มาตรา รุ่น `069e774f015a50e801dbe2055a29be580c54a83c`
 - ใช้งาน R1 Binary BoW, R2 TF-IDF และ R3 Word2Vec; ไม่ได้โหลด BGE-M3 หรือ Typhoon
-- ภาพหน้าเว็บกว้าง 1,440 พิกเซล รองรับฟอนต์ Noto Sans Thai
+- ภาพหน้าเว็บกว้าง 1,440 พิกเซล
 
 ## ภาพแต่ละส่วน
 
 | ไฟล์ | ที่มา |
 | --- | --- |
-| `overview.png` | Playground หลัง API และดัชนีพร้อม ก่อนส่งคำถาม |
-| `playground.png` | ส่งคำถาม “บุคคลบรรลุนิติภาวะเมื่ออายุเท่าใด” ให้ R2 TF-IDF แล้วเปิดหลักฐาน |
-| `compare.png` | ส่งคำถาม “ผู้เยาว์ทำนิติกรรมโดยไม่ได้รับความยินยอมจากผู้แทนโดยชอบธรรม มีผลอย่างไร” ให้ R1–R3 |
-| `evaluate.png` | ตารางจากไฟล์ `evaluation/retrieval_summary.csv` ที่คำนวณจริงตามขั้นตอนด้านล่าง |
-| `history.png` | ประวัติจากการค้นและเปรียบเทียบสองครั้งข้างต้นใน browser session เดียวกัน |
-| `trace.png` | เปิด Trace ของผลค้น R2 จากคำถามใน Playground |
-| `getting-started.png` | stdout ของ frontend build และบรรทัดสำคัญจากการสร้างดัชนีจริง |
-| `configuration.png` | stdout ของ `thai-legal-rag-web serve --help` |
-| `contributing.png` | บางรายชื่อจาก unittest พร้อมสรุปจริง 32 tests ผ่าน และ stdout ของ frontend build |
+| `overview.jpg` | Playground หลัง API และดัชนีพร้อม ก่อนส่งคำถาม |
+| `playground.jpg` | ส่งคำถาม “บุคคลบรรลุนิติภาวะเมื่ออายุเท่าใด” ให้ R2 TF-IDF แล้วเปิดหลักฐาน |
+| `compare.jpg` | ส่งคำถาม “ผู้เยาว์ทำนิติกรรมโดยไม่ได้รับความยินยอมจากผู้แทนโดยชอบธรรม มีผลอย่างไร” ให้ R1–R3 |
+| `evaluate.jpg` | ตารางจากไฟล์ `evaluation/retrieval_summary.csv` ที่คำนวณจริงตามขั้นตอนด้านล่าง |
+| `history.jpg` | ประวัติจากการค้นและเปรียบเทียบสองครั้งข้างต้นใน browser session เดียวกัน |
+| `trace.jpg` | เปิด Trace ของผลค้น R2 จากคำถามใน Playground |
 
 ## ผลที่ใช้ใน Evaluate
 
@@ -47,9 +45,9 @@ thai-legal-rag-web serve --retrieval-only --device cpu \
 
 ## การตรวจสอบ
 
-- `python -m unittest discover -s tests -v` ผ่าน 32 ข้อ
-- `npm --prefix frontend run build` ผ่าน
+- `python -m unittest discover -s tests -v` ผ่าน 37 ข้อ
 - ทดสอบผ่าน browser ตั้งแต่ส่งคำถาม → `/api/infer` → ดัชนีจริง → แสดงหลักฐานและ Trace → Compare → Evaluate → History
-- ไม่พบ JavaScript page error หรือ API response ที่เป็น HTTP error ระหว่างจับภาพ
+- ไม่พบ JavaScript console error ระหว่างจับภาพ
+- ไม่ได้สร้าง frontend build ใหม่: Node ที่มีอยู่ไม่สามารถโหลด native Rollup เนื่องจากข้อจำกัดลายเซ็นบนเครื่องนี้
 
 เวลาค้นในภาพและในตารางเป็นค่าจากคนละคำขอ จึงไม่จำเป็นต้องเท่ากัน ผลค้นในภาพเป็นข้อมูลจากคลังสำหรับการทดลอง ให้ตรวจตัวบทฉบับปัจจุบันกับแหล่งทางการก่อนนำไปอ้างอิง
