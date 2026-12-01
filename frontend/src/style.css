@@ -818,3 +818,84 @@ td {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+/* Explain the distinction between generated answers and retrieved evidence. */
+.mode-hint { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: #fbefd5; color: #633c2e; font-size: 12px; line-height: 1.6; }
+.mode-hint code { overflow-wrap: anywhere; }
+.inference-output .answer-section { background: #fffaf0; }
+.inference-output .section-explainer, .evidence-list .section-explainer { margin: 0 0 8px; color: #76665c; font-size: 12px; line-height: 1.5; }
+
+/* Motion gives feedback without implying a percentage or delaying interaction. */
+.navlink, .btn-primary, .btn-quiet, .btn-danger, .method-option,
+.evidence-details summary, .textlink {
+  transition: background-color 160ms ease, color 160ms ease,
+    border-color 160ms ease, box-shadow 160ms ease;
+}
+.btn-primary:not(:disabled):active,
+.btn-quiet:not(:disabled):active,
+.btn-danger:not(:disabled):active {
+  transform: translateY(1px);
+}
+.navlink:focus-visible, button:focus-visible, .evidence-details summary:focus-visible {
+  outline: 2px solid #a34b32;
+  outline-offset: 3px;
+}
+.pagehead {
+  animation: page-arrive 240ms ease-out both;
+}
+.quiet-chip.is-working {
+  color: #803b2b;
+  background: #f9e9c5;
+}
+.quiet-chip.is-working::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #a54c34;
+  vertical-align: middle;
+  animation: working-pulse 1.6s ease-in-out infinite;
+}
+.loading-track {
+  height: 4px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #f0e3cb;
+}
+.loading-track span {
+  display: block;
+  width: 32%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #d5a844, #a34b32);
+  animation: loading-sweep 1.8s ease-in-out infinite;
+}
+@keyframes page-arrive {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes loading-sweep {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(320%); }
+}
+@keyframes working-pulse {
+  0%, 100% { opacity: .55; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pagehead, .quiet-chip.is-working::before, .loading-track span {
+    animation: none;
+  }
+  .navlink, .btn-primary, .btn-quiet, .btn-danger, .method-option,
+  .evidence-details summary, .textlink {
+    transition: none;
+  }
+  .btn-primary:not(:disabled):active,
+  .btn-quiet:not(:disabled):active,
+  .btn-danger:not(:disabled):active {
+    transform: none;
+  }
+}

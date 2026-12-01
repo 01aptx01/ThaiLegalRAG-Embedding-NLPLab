@@ -42,7 +42,7 @@ thai-legal-rag-web serve --retrieval-only --device cpu
 | --- | --- | --- |
 | ตัวบทห้ามาตรา | ค่าจากดัชนีเว็บที่สร้างจากคลัง 5,127 มาตรา ใช้เปรียบเทียบรูปแบบเวกเตอร์ | [ข้อมูลดิบ](data.md#ข้อมูลดิบก่อนประมวลผล) · [เวกเตอร์](retrieval.md#ตัวอย่างเวกเตอร์จากดัชนีจริง) |
 | คำถามพร้อมคำตอบ Typhoon | Pilot และ test อย่างละหนึ่งข้อ จัดอันดับด้วยสี่วิธีบนตัวบท 72 รายการ | [รายงาน](examples/run/cases.md) · [Notebook พร้อมผล](examples/output_preview.ipynb) · [วิธีทำซ้ำ](examples/README.md) |
-| ภาพเว็บและคะแนน Evaluate | หน้าจอจริงในโหมดค้นหลักฐาน ส่วนคะแนนในภาพมาจาก pilot 40 ข้อบน CPU ด้วย R1–R3 | [ภาพและที่มา](screenshots/README.md) · [ตารางคะแนน](screenshots/evaluation/retrieval_summary.csv) |
+| ภาพเว็บและคะแนน Evaluate | หน้าจอจริงพร้อม R1–R4 และ Typhoon ส่วนคะแนนในภาพมาจาก pilot 40 ข้อบน CPU ครบสี่วิธี | [ภาพและที่มา](screenshots/README.md) · [ตารางคะแนน](evaluation-results/pilot-20261201/retrieval_summary.csv) |
 
 ถ้าต้องการวัดผลทั้งสี่วิธี ให้ใช้ `thai-legal-rag run` ตาม [คู่มือการทดลอง](evaluation.md#เลือกรอบที่จะรัน) ส่วนหน้า Evaluate อ่านผลจากโฟลเดอร์ที่ส่งผ่าน `serve --evaluation-run`
 

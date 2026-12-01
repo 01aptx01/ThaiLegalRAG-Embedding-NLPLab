@@ -30,12 +30,13 @@ def _prompt_ids(
     blocks: Sequence[str],
     tokenizer: Any,
     system_prompt: str = SYSTEM_PROMPT,
+    prompt_footer: str = "",
 ) -> Any:
     evidence = "\n\n".join(blocks) or "(ไม่มีตัวบท)"
     input_ids = tokenizer.apply_chat_template(
         [
             {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"คำถาม\n{question}\n\nตัวบท\n{evidence}"},
+            {"role": "user", "content": f"คำถาม\n{question}\n\nตัวบท\n{evidence}{prompt_footer}"},
         ],
         tokenize=True,
         add_generation_prompt=True,
@@ -58,6 +59,7 @@ def _make_prompt(
     max_input_tokens: int,
     device: Any,
     system_prompt: str = SYSTEM_PROMPT,
+    prompt_footer: str = "",
 ) -> tuple[Any, list[str], list[str]]:
     """Build a bounded prompt, omitting whole statutes that do not fit.
 
@@ -67,12 +69,12 @@ def _make_prompt(
     blocks: list[str] = []
     included: list[str] = []
     omitted: list[str] = []
-    input_ids = _prompt_ids(question, blocks, tokenizer, system_prompt)
+    input_ids = _prompt_ids(question, blocks, tokenizer, system_prompt, prompt_footer)
     if input_ids.shape[-1] > max_input_tokens:
         raise ValueError("คำถามและคำสั่งยาวเกินงบ prompt")
     for sid in retrieved_ids:
         block = f"[{sid}] {corpus[sid]['section_content']}"
-        candidate = _prompt_ids(question, [*blocks, block], tokenizer, system_prompt)
+        candidate = _prompt_ids(question, [*blocks, block], tokenizer, system_prompt, prompt_footer)
         if candidate.shape[-1] <= max_input_tokens:
             blocks.append(block)
             included.append(sid)

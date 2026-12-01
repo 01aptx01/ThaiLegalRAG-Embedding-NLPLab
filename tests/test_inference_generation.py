@@ -163,6 +163,17 @@ class InferenceGenerationTests(unittest.TestCase):
         ))
         self.assertEqual(tokenizer.prompts[-1][0]["content"], LIVE_SYSTEM_PROMPT)
         self.assertIn("ห้ามเดาหรือสร้างรหัส", LIVE_SYSTEM_PROMPT)
+        self.assertTrue(tokenizer.prompts[-1][1]["content"].endswith("คำตอบ:"))
+        self.assertIn("[S00001] ตัวบท", tokenizer.prompts[-1][1]["content"])
+
+    def test_repeated_cited_answer_is_collapsed_without_adding_citations(self):
+        corpus = {"S00001": {"law_name": "กฎหมาย", "section_num": "1", "section_content": "ตัวบท"}}
+        answer, citations = canonicalize_answer(
+            "คำตอบตามตัวบท [S00001] คำตอบตามตัวบท [S00001] คำตอบตาม",
+            "คำถาม", ["S00001"], corpus,
+        )
+        self.assertEqual(answer, "คำตอบตามตัวบท [S00001]")
+        self.assertEqual([row["id"] for row in citations], ["S00001"])
 
     def test_scaffold_echo_and_refusal_are_canonical_abstentions(self):
         corpus = {

@@ -28,6 +28,7 @@ type Run = {
   output_tokens: number | null;
   error?: string;
   done: boolean;
+  phase: "queued" | "retrieving" | "generating" | "complete";
 };
 type Entry = { kind: string; question: string; at: string; results: Run[] };
 const $ = (s: string) => document.querySelector(s) as HTMLElement;
@@ -73,13 +74,13 @@ function head(k: string, t: string, d: string) {
   return `<header class="pagehead"><div class="eyebrow">${k}</div><h1>${t}</h1><p>${d}</p></header>`;
 }
 function form(compare = false) {
-  return `<section class="card formcard"><div class="card-title"><div><h2>${compare ? "คำถามที่ต้องการเปรียบเทียบ" : "คำถามของคุณ"}</h2></div></div><label for="question">คำถามภาษาไทย</label><textarea id="question" rows="4" maxlength="1500" placeholder="เช่น ผู้เยาว์ทำสัญญาโดยไม่ได้รับความยินยอมจากผู้แทนโดยชอบธรรม มีผลอย่างไร?" aria-describedby="privacy count"></textarea><div class="inputmeta"><span id="privacy">โปรดหลีกเลี่ยงข้อมูลส่วนบุคคลที่ไม่จำเป็น</span><span id="count">0 / 1,500</span></div>${compare ? `<label class="label-gap">เลือก Retriever</label><div class="method-grid">${[1, 2, 3, 4].map((n) => `<label class="method-option"><input type="checkbox" name="methods" value="r${n}" ${status.methods.length && !status.methods.some((m) => m.id === `r${n}`) ? "disabled" : "checked"}><span>R${n}<small>${["Binary BoW", "TF-IDF", "Word2Vec", "BGE-M3"][n - 1]}</small></span></label>`).join("")}</div><label class="toggle"><input id="compare-generate" type="checkbox" ${status.generator ? "checked" : "disabled"}><span>สร้างคำตอบด้วย Generator</span><small>${status.generator ? "ปิดได้เมื่อต้องการเทียบเฉพาะการค้นคืน" : "ไม่มี Generator ใน backend นี้"}</small></label>` : `<label class="label-gap" for="retriever">Retriever</label><select id="retriever">${(status.methods.length ? status.methods : [1, 2, 3, 4].map((n) => ({ id: `r${n}`, label: `R${n} · ${["Binary Bag-of-Words", "TF-IDF", "Word2Vec", "BGE-M3"][n - 1]}` }))).map((m) => `<option value="${esc(m.id)}" ${m.id === selected ? "selected" : ""}>${esc(m.label)}</option>`).join("")}</select>`}<div class="actions"><button class="btn-primary" id="run" ${status.ready ? "" : "disabled"}>${compare ? "เริ่มเปรียบเทียบ" : status.generator ? "ค้นหลักฐานและสร้างคำตอบ" : "ค้นหลักฐาน"} <span>→</span></button><button class="btn-quiet" id="clear">ล้าง</button>${controller ? '<button class="btn-danger" id="cancel">ยกเลิก</button>' : ""}</div><div id="notice" role="status" aria-live="polite"></div></section>`;
+  return `<section class="card formcard"><div class="card-title"><div><h2>${compare ? "คำถามที่ต้องการเปรียบเทียบ" : "คำถามของคุณ"}</h2></div></div><label for="question">คำถามภาษาไทย</label><textarea id="question" rows="4" maxlength="1500" placeholder="เช่น ผู้เยาว์ทำสัญญาโดยไม่ได้รับความยินยอมจากผู้แทนโดยชอบธรรม มีผลอย่างไร?" aria-describedby="privacy count"></textarea><div class="inputmeta"><span id="privacy">โปรดหลีกเลี่ยงข้อมูลส่วนบุคคลที่ไม่จำเป็น</span><span id="count">0 / 1,500</span></div>${compare ? `<label class="label-gap">เลือก Retriever</label><div class="method-grid">${[1, 2, 3, 4].map((n) => `<label class="method-option"><input type="checkbox" name="methods" value="r${n}" ${status.methods.length && !status.methods.some((m) => m.id === `r${n}`) ? "disabled" : "checked"}><span>R${n}<small>${["Binary BoW", "TF-IDF", "Word2Vec", "BGE-M3"][n - 1]}</small></span></label>`).join("")}</div><label class="toggle"><input id="compare-generate" type="checkbox" ${status.generator ? "checked" : "disabled"}><span>สร้างคำตอบด้วย Generator</span><small>${status.generator ? "ปิดได้เมื่อต้องการเทียบเฉพาะการค้นคืน" : "ยังไม่เปิด Generator — เปิดเซิร์ฟเวอร์โดยไม่ใช้ --retrieval-only"}</small></label>` : `<label class="label-gap" for="retriever">Retriever</label><select id="retriever">${(status.methods.length ? status.methods : [1, 2, 3, 4].map((n) => ({ id: `r${n}`, label: `R${n} · ${["Binary Bag-of-Words", "TF-IDF", "Word2Vec", "BGE-M3"][n - 1]}` }))).map((m) => `<option value="${esc(m.id)}" ${m.id === selected ? "selected" : ""}>${esc(m.label)}</option>`).join("")}</select>`}<div class="actions"><button class="btn-primary" id="run" ${status.ready ? "" : "disabled"}>${compare ? "เริ่มเปรียบเทียบ" : status.generator ? "ค้นหลักฐานและสร้างคำตอบ" : "ค้นหลักฐานเท่านั้น"} <span>→</span></button><button class="btn-quiet" id="clear">ล้าง</button>${controller ? '<button class="btn-danger" id="cancel">ยกเลิก</button>' : ""}</div>${status.ready && !status.generator ? '<p class="mode-hint"><strong>โหมดค้นหลักฐาน:</strong> ยังไม่มีคำตอบจาก AI หากต้องการคำตอบ ให้เริ่มเซิร์ฟเวอร์โดยไม่ใช้ <code>--retrieval-only</code> และรอโหลด Generator</p>' : ""}<div id="notice" role="status" aria-live="polite"></div></section>`;
 }
 function playground() {
   return `${head("WORKSPACE / PLAYGROUND", "ถามคำถามกฎหมาย", "พิมพ์คำถาม เลือก Retriever แล้วตรวจคำตอบพร้อมหลักฐานที่ค้นได้")}<div class="layout"><div>${form()}<div id="results">${runCard(current[0])}</div></div><aside class="sidecolumn"><div class="card info-card"><div class="minihead">SYSTEM STATUS</div><div class="systemrow"><span>Generator</span><b>${esc(status.generator || "ไม่พร้อมใช้งาน")}</b></div><div class="systemrow"><span>Corpus</span><b>${status.corpus_size ? status.corpus_size.toLocaleString() + " รายการ" : "—"}</b></div><div class="systemrow"><span>Revision</span><b>${esc(status.corpus_revision || "—")}</b></div></div><div class="notice-card"><b>ขอบเขตการใช้งาน</b><p>ผลลัพธ์เป็นข้อมูลจากการทดลอง ควรตรวจสอบตัวบทฉบับปัจจุบันและแหล่งทางการก่อนนำไปใช้</p></div></aside></div>`;
 }
 function compare() {
-  return `${head("WORKSPACE / COMPARE", "เปรียบเทียบ Retriever", "ส่งคำถามเดียวกันให้หลายวิธี พร้อมเงื่อนไขการค้นคืนเดียวกัน")}${form(true)}<section class="compare-section"><div class="section-head"><div><div class="eyebrow">02 / RESULTS</div><h2>ผลการเปรียบเทียบ</h2></div><span class="muted">${current.length ? `${current.length} วิธี` : "ยังไม่มีผล"}</span></div><div class="compare-grid">${[
+  return `${head("WORKSPACE / COMPARE", "เปรียบเทียบ Retriever", "เปรียบเทียบวิธีค้นตัวบท R1–R4 โดยใช้ Generator เดียวกันสร้างคำตอบจากหลักฐานของแต่ละวิธี")}${form(true)}<section class="compare-section"><div class="section-head"><div><div class="eyebrow">02 / RESULTS</div><h2>ผลการเปรียบเทียบ</h2></div><span class="muted">${current.length ? `${current.length} วิธี` : "ยังไม่มีผล"}</span></div><div class="compare-grid">${[
     1, 2, 3, 4,
   ]
     .map((n) =>
@@ -128,27 +129,27 @@ function inferenceOutput(run: Run): string {
   const answer = run.error
     ? esc(run.error)
     : !run.done
-      ? run.evidence.length && run.generate ? "กำลังสร้างคำตอบ…" : "กำลังค้นหลักฐาน…"
+      ? run.phase === "queued" ? "รอคิวประมวลผล…" : run.phase === "generating" ? "กำลังสร้างคำตอบจากหลักฐาน…" : "กำลังค้นหลักฐานที่เกี่ยวข้อง…"
       : !run.generate
-        ? "รอบนี้เปิดเฉพาะการค้นหลักฐาน"
+        ? "ยังไม่ได้สร้างคำตอบ: รอบนี้ค้นเฉพาะหลักฐาน เปิด Generator เพื่อให้ระบบตอบคำถาม"
         : run.insufficient_data || !references.length
-          ? "หลักฐานไม่เพียงพอสำหรับคำตอบที่อ้างอิงได้"
+          ? "ยังสร้างคำตอบที่อ้างอิงได้ไม่ได้ โปรดตรวจหลักฐานที่ค้นได้ด้านล่าง"
           : esc(run.answer).replace(/\[(S\d{5})\]/g, (citation, id: string) =>
               linked.has(id) ? `<button class="cite-link" type="button" data-target="${id}">${citation}</button>` : citation,
             );
   const referenceList = references.length
     ? `<div class="legal-citations">${references.map((row) => `<article class="legal-citation" tabindex="-1" data-evid="${esc(row.id)}"><header><strong>${esc(row.law_name)} มาตรา ${esc(row.section_num)}</strong><code>${esc(row.id)}</code></header><p>${esc(row.text)}</p></article>`).join("")}</div>`
-    : `<p class="muted">${run.done ? "ไม่มีตัวบทที่อ้างในคำตอบ" : "ตัวบทอ้างอิงจะแสดงเมื่อประมวลผลเสร็จ"}</p>`;
+    : `<p class="muted">${run.done ? (run.generate ? "ไม่มีตัวบทที่ผ่านการตรวจรหัสอ้างอิงในคำตอบ" : "ยังไม่มีตัวบทอ้างอิง เพราะไม่ได้สร้างคำตอบ") : "ตัวบทที่อ้างในคำตอบจะแสดงเมื่อประมวลผลเสร็จ"}</p>`;
   return `<div class="inference-output">
     <section><h3>คำถาม</h3><p>${esc(run.question)}</p></section>
-    <section><h3>คำตอบ</h3><div class="inference-answer">${answer}</div></section>
-    <section><h3>ตัวบทอ้างอิง</h3>${referenceList}</section>
+    <section class="answer-section"><h3>คำตอบจาก Generator</h3><p class="section-explainer">คำตอบที่สร้างจากตัวบทที่ค้นได้ รหัส [S...] กดเพื่อดูตัวบทที่อ้าง</p><div class="inference-answer">${answer}</div>${!run.done && run.phase !== "queued" ? '<div class="loading-track" aria-hidden="true"><span></span></div>' : ""}</section>
+    <section><h3>ตัวบทที่อ้างในคำตอบ</h3><p class="section-explainer">แสดงเฉพาะตัวบทที่คำตอบอ้างและผ่านการตรวจรหัส</p>${referenceList}</section>
   </div>`;
 }
 function runCard(r?: Run, compact = false, n?: number) {
   if (!r)
     return `<section class="card answer-card ${compact ? "compact" : ""}"><div class="card-title"><div>${compact ? `<span class="step">R${n}</span>` : ""}<h2>${compact ? "ผลลัพธ์ Retriever" : "คำตอบ"}</h2></div><span class="quiet-chip">รอผล</span></div><div class="empty-state small-empty"><span class="empty-icon">✳</span><b>ผลลัพธ์จะแสดงที่นี่</b><p>หลังส่งคำถาม ระบบจะแสดงคำตอบและหลักฐานที่ค้นได้</p></div></section>`;
-  return `<section class="card answer-card ${compact ? "compact" : ""}"><div class="card-title"><div>${compact ? `<span class="step">${esc(r.method.toUpperCase())}</span>` : ""}<h2>${compact ? "ผลลัพธ์" : "คำตอบ"}</h2></div><span class="quiet-chip ${r.error ? "error-chip" : ""}">${r.error ? "เกิดข้อผิดพลาด" : r.done ? "เสร็จสิ้น" : "กำลังประมวลผล"}</span></div>${inferenceOutput(r)}<div class="answer-meta"><span>${esc(r.method.toUpperCase())}</span><span>${r.retrieval_ms != null ? `ค้นคืน ${r.retrieval_ms.toFixed(0)} ms` : ""}</span>${r.generation_ms != null ? `<span>สร้าง ${r.generation_ms.toFixed(0)} ms</span>` : ""}</div><details class="evidence-details"><summary>หลักฐานที่ค้นได้ <span>${r.evidence.length} รายการ</span></summary><div class="evidence-list">${r.evidence.length ? r.evidence.map((e) => `<article class="evidence" data-evid="${esc(e.id)}"><div><b>${esc(e.law_name)}</b><span class="evidence-id">มาตรา ${esc(e.section_num)} · ${esc(e.id)}</span></div><p>${esc(e.text)}</p></article>`).join("") : '<p class="muted">ไม่มีหลักฐานที่ส่งกลับ</p>'}</div></details><details class="evidence-details trace"><summary>Trace และการใช้ token</summary><div class="tracegrid"><span>Top IDs</span><b>${esc(r.retrieved_ids.join(", ") || "—")}</b><span>เข้า prompt</span><b>${esc(r.prompt_ids.join(", ") || "—")}</b><span>ถูกตัดออก</span><b>${esc(r.omitted_ids.join(", ") || "—")}</b><span>Citations</span><b>${esc(r.cited_ids.join(", ") || "—")}</b><span>ไม่ถูกต้อง</span><b>${esc(r.invalid_ids.join(", ") || "—")}</b><span>TTFT / Tokens</span><b>${r.ttft_ms ?? "—"} ms · ${r.input_tokens ?? "—"} in / ${r.output_tokens ?? "—"} out</b></div>${r.raw_answer ? `<div class="inference-raw"><b>ข้อความดิบจากโมเดล</b><pre>${esc(r.raw_answer)}</pre></div>` : ""}</details></section>`;
+  return `<section class="card answer-card ${compact ? "compact" : ""}"><div class="card-title"><div>${compact ? `<span class="step">${esc(r.method.toUpperCase())}</span>` : ""}<h2>${compact ? esc(({r1: "Binary BoW", r2: "TF-IDF", r3: "Word2Vec", r4: "BGE-M3"} as Record<string, string>)[r.method] || r.method) : "ผลลัพธ์"}</h2></div><span class="quiet-chip ${r.error ? "error-chip" : !r.done && r.phase !== "queued" ? "is-working" : ""}">${r.error ? "เกิดข้อผิดพลาด" : r.done ? "เสร็จสิ้น" : r.phase === "queued" ? "รอคิว" : r.phase === "generating" ? "กำลังสร้างคำตอบ" : "กำลังค้นหลักฐาน"}</span></div>${inferenceOutput(r)}<div class="answer-meta"><span>${esc(r.method.toUpperCase())}</span><span>${r.retrieval_ms != null ? `ค้นคืน ${r.retrieval_ms.toFixed(0)} ms` : ""}</span>${r.generation_ms != null ? `<span>สร้าง ${r.generation_ms.toFixed(0)} ms</span>` : ""}</div><details class="evidence-details"><summary>หลักฐานที่ค้นได้ <span>${r.evidence.length} รายการ</span></summary><div class="evidence-list"><p class="section-explainer">ตัวบทที่ Retriever จัดอันดับมา ไม่จำเป็นต้องถูกอ้างในคำตอบ</p>${r.evidence.length ? r.evidence.map((e) => `<article class="evidence" data-evid="${esc(e.id)}"><div><b>${esc(e.law_name)}</b><span class="evidence-id">มาตรา ${esc(e.section_num)} · ${esc(e.id)}</span></div><p>${esc(e.text)}</p></article>`).join("") : '<p class="muted">ไม่มีหลักฐานที่ส่งกลับ</p>'}</div></details><details class="evidence-details trace"><summary>Trace และการใช้ token</summary><div class="tracegrid"><span>Top IDs</span><b>${esc(r.retrieved_ids.join(", ") || "—")}</b><span>เข้า prompt</span><b>${esc(r.prompt_ids.join(", ") || "—")}</b><span>ถูกตัดออก</span><b>${esc(r.omitted_ids.join(", ") || "—")}</b><span>Citations</span><b>${esc(r.cited_ids.join(", ") || "—")}</b><span>ไม่ถูกต้อง</span><b>${esc(r.invalid_ids.join(", ") || "—")}</b><span>TTFT / Tokens</span><b>${r.ttft_ms ?? "—"} ms · ${r.input_tokens ?? "—"} in / ${r.output_tokens ?? "—"} out</b></div>${r.raw_answer ? `<div class="inference-raw"><b>ข้อความดิบจากโมเดล</b><pre>${esc(r.raw_answer)}</pre></div>` : ""}</details></section>`;
 }
 function wire() {
   const q = document.querySelector("#question") as HTMLTextAreaElement | null;
@@ -202,6 +203,7 @@ function emptyRun(method: string, question: string, generate: boolean): Run {
     input_tokens: null,
     output_tokens: null,
     done: false,
+    phase: "queued",
   };
 }
 function updateResults() {
@@ -250,6 +252,7 @@ async function submit(isCompare: boolean) {
     : !!status.generator;
   controller = new AbortController();
   current = methods.map((method) => emptyRun(method, question, generate));
+  current[0].phase = "retrieving";
   updateResults();
   if (note) note.textContent = "กำลังส่งคำถาม…";
   const questionEl = document.querySelector(
@@ -365,6 +368,7 @@ function handleEvent(e: any) {
     r.evidence = Array.isArray(e.evidence) ? e.evidence : [];
     r.retrieved_ids = Array.isArray(e.retrieved_ids) ? e.retrieved_ids : [];
     r.retrieval_ms = Number.isFinite(e.retrieval_ms) ? e.retrieval_ms : null;
+    r.phase = r.generate ? "generating" : "retrieving";
   } else if (r && e.type === "delta") {
     r.raw_answer += String(e.text ?? "");
     return;
@@ -388,7 +392,16 @@ function handleEvent(e: any) {
     r.generation_ms = finite(e.generation_ms);
     r.ttft_ms = finite(e.ttft_ms);
     r.done = true;
+    r.phase = "complete";
   }
+  if (r?.done) {
+    r.phase = "complete";
+    const next = current.find((run) => !run.done && run.phase === "queued");
+    if (next) next.phase = "retrieving";
+  }
+  const note = document.querySelector("#notice");
+  const active = current.find((run) => !run.done && run.phase !== "queued");
+  if (note && active) note.textContent = `${active.method.toUpperCase()} · ${active.phase === "generating" ? "กำลังสร้างคำตอบจากหลักฐาน" : "กำลังค้นหลักฐานที่เกี่ยวข้อง"}`;
   updateResults();
 }
 function finite(n: unknown): number | null {

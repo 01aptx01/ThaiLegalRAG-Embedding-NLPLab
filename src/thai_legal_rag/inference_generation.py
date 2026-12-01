@@ -19,11 +19,11 @@ from .generation import ABSTAIN_TEXT, _CITATION_RE, _make_prompt
 DEFAULT_MODEL_ID = RunConfig.generator_id
 DEFAULT_MAX_INPUT_TOKENS = RunConfig.max_input_tokens
 LIVE_SYSTEM_PROMPT = (
-    "ตอบเป็นภาษาไทยและตอบเฉพาะคำถามโดยใช้ข้อเท็จจริงจากตัวบทที่ให้มาเท่านั้น "
-    "อย่าทวนคำถาม อย่าคัดลอกหัวข้อหรือตัวบท และอย่าเพิ่มเหตุผลหรือข้อความที่ตัวบทไม่รองรับ "
-    "ใส่รหัสอ้างอิงรูปแบบ [Sxxxxx] ที่ปรากฏในตัวบทไว้หลังข้อสรุปที่รหัสนั้นรองรับ "
-    "ใช้ได้เฉพาะรหัสที่เห็นในตัวบท ห้ามเดาหรือสร้างรหัส "
-    "หากตัวบทไม่รองรับคำตอบ ให้ตอบเพียง 'หลักฐานไม่เพียงพอ' โดยไม่ใส่รหัสอ้างอิง"
+    "ตอบคำถามเป็นภาษาไทยโดยอาศัยตัวบทที่ให้มาเท่านั้น ตอบสั้นและตรงคำถาม "
+    "ทุกคำตอบต้องคัดลอกรหัสในวงเล็บเหลี่ยมจากตัวบทที่รองรับคำตอบมาต่อท้าย "
+    "ห้ามเดาหรือสร้างรหัสที่ไม่มีในตัวบท ห้ามทวนคำถามหรือคัดลอกตัวบททั้งมาตรา "
+    "ตัวอย่าง: ถ้าตัวบท [S12345] ระบุว่าอายุยี่สิบปี ให้ตอบว่า บรรลุนิติภาวะเมื่ออายุ 20 ปี [S12345] "
+    "หากตัวบทไม่รองรับคำตอบ ให้ตอบเพียง 'หลักฐานไม่เพียงพอ'"
 )
 
 _ANSWER_HEADINGS = {"คำตอบ", "answer"}
@@ -139,6 +139,20 @@ def citation_audit(
     return cited_ids, invalid_ids
 
 
+def _remove_repeated_answer(body: str) -> str:
+    """Collapse repeated, citation-terminated text without changing other answers."""
+    match = _CITATION_RE.search(body)
+    if not match:
+        return body
+    first = body[:match.end()].strip()
+    rest = body[match.end():].strip()
+    if not rest.startswith(first):
+        return body
+    while rest.startswith(first):
+        rest = rest[len(first):].strip()
+    return first if not rest or first.startswith(rest) else body
+
+
 def canonicalize_answer(
     raw_answer: str | None,
     question: str,
@@ -148,7 +162,7 @@ def canonicalize_answer(
     """Return a citation-validated answer and its cited corpus rows."""
     if raw_answer is None:
         return ABSTAIN_TEXT, []
-    body = extract_answer_body(raw_answer, question)
+    body = _remove_repeated_answer(extract_answer_body(raw_answer, question))
     if not body or _is_abstention(body):
         return ABSTAIN_TEXT, []
 
@@ -242,6 +256,7 @@ class LiveGenerator:
             self.max_input_tokens,
             self.device,
             system_prompt=LIVE_SYSTEM_PROMPT,
+            prompt_footer="\n\nตอบคำถามข้างต้นโดยสรุปสั้น ๆ และใส่รหัสตัวบทที่รองรับในวงเล็บเหลี่ยมท้ายคำตอบ ห้ามทวนคำถามหรือตัวบท\nคำตอบ:",
         )
         input_tokens = int(input_ids.shape[-1])
         if not included:

@@ -473,3 +473,9 @@
   .eval-exact-tag { padding: 4px 6px; font-size: 8px; }
   .eval-time-row { grid-template-columns: 35px minmax(0, 1fr) 68px; gap: 6px; }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .eval-metric-tab, .eval-score-fill, .eval-line-point {
+    transition: none;
+  }
+}
