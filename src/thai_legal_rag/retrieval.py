@@ -179,8 +179,8 @@ def run_retrieval(corpus, questions, config, bge_revision, device, dtype, run_di
     logger.info("%s zero corpus vectors: %d", METHODS[3], zero_docs)
     del encoder, statute_vectors, query_vectors
     gc.collect()
-    if device == "cuda":
-        torch.cuda.empty_cache()
+    if device in {"cuda", "xpu", "mps"}:
+        getattr(torch, device).empty_cache()
 
     retrieval = _retrieval_rows(ranks, questions)
     retrieval.to_json(run_dir / "retrieval_rows.jsonl", orient="records", lines=True, force_ascii=False)

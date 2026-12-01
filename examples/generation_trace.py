@@ -11,6 +11,7 @@ from typing import Any
 import pandas as pd
 
 from thai_legal_rag.generation import run_generation
+from thai_legal_rag.device import resolve_device
 from thai_legal_rag.retrieval import METHODS
 
 
@@ -31,8 +32,7 @@ def run_answer_examples(
     output_dir = Path(output_dir)
     if not re.fullmatch(r"[0-9a-fA-F]{40}", revision):
         raise ValueError("generator revision must be a pinned 40-character SHA")
-    if device not in {"cpu", "cuda"} or (device == "cuda" and not torch.cuda.is_available()):
-        raise ValueError(f"requested device is unavailable: {device}")
+    device = resolve_device(device)
     required = {"question_id", "question", "gold_ids", "reference_answer"}
     if required - set(questions.columns) or questions.empty:
         raise ValueError("questions must include question_id, question, gold_ids, reference_answer")

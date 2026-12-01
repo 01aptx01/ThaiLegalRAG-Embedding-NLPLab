@@ -181,7 +181,7 @@ thai-legal-rag-web serve --device cpu --evaluation-run docs/evaluation-results/p
 
 | ค่าที่ใช้บ่อย | อยู่ที่ไหน |
 | --- | --- |
-| เลือก CPU หรือ GPU | `--device cpu` หรือ `--device cuda` |
+| เลือก CPU หรือ GPU | `--device auto` เลือก CUDA, XPU หรือ MPS ที่ใช้ได้ก่อน CPU หรือระบุ `cpu`, `cuda`, `xpu`, `mps` โดยตรง |
 | จำนวนคำถามและ seed ของการทดลอง | `thai-legal-rag run --help` |
 | โฟลเดอร์ดัชนีและผลทดลองที่จะแสดงบนหน้าเว็บ | `thai-legal-rag-web serve --help` |
 | รุ่นข้อมูลและโมเดลที่ใช้จริง | `manifest.json` ในโฟลเดอร์ผลรันหรือโฟลเดอร์ดัชนี |

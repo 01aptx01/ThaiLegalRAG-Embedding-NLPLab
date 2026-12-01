@@ -23,7 +23,7 @@
 | `--pilot-questions` | 40 | จำกัดจำนวนข้อที่ใช้ค้นใน pilot |
 | `--pilot-generation-questions`, `--test-generation-questions` | 4 และ 200 | จำกัดจำนวนข้อที่ใช้สร้างคำตอบตามชุดที่เลือก |
 | `--seed` | 42 | กำหนดการเลือกคำถามและการฝึก Word2Vec |
-| `--device` | `auto` | ใช้ CUDA ถ้ามี หรือกำหนด `cpu` หรือ `cuda` โดยตรง |
+| `--device` | `auto` | เลือก CUDA (รวม ROCm ที่ PyTorch แสดงเป็น CUDA), Intel XPU หรือ Apple MPS ตามลำดับเมื่อใช้ได้ แล้วจึงใช้ CPU; กำหนด `cpu`, `cuda`, `xpu` หรือ `mps` โดยตรงได้ |
 | `--bge-batch-size` | 8 | ลดจำนวนตัวบทที่ BGE-M3 อ่านพร้อมกันเมื่อหน่วยความจำไม่พอ |
 | `--output-dir` | `rag_results` | เปลี่ยนตำแหน่งเก็บผล |
 

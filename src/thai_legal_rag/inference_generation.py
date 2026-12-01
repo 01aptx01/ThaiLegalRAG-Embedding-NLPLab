@@ -251,8 +251,8 @@ class LiveGenerator:
         from transformers import AutoModelForCausalLM, AutoTokenizer
         from .pipeline import _resolve_model_revision
 
-        if device == "auto":
-            device = "cuda" if torch.cuda.is_available() else "cpu"
+        from .device import resolve_device
+        device = resolve_device(device)
         model_id = DEFAULT_MODEL_ID
         resolved_revision = _resolve_model_revision(HfApi(), model_id, revision)
         kwargs = {"revision": resolved_revision}

@@ -64,7 +64,7 @@ thai-legal-rag-web build-index --output inference_index/full --device cuda
 thai-legal-rag-web serve --index inference_index/full --device cuda
 ```
 
-ถ้าเครื่องไม่มี CUDA ให้เปลี่ยนเป็น `--device cpu` ทั้งตอนสร้างและเปิดดัชนี BGE-M3 การสร้างเวกเตอร์ทั้งคลังบน CPU อาจใช้เวลานาน
+ใช้ `--device auto` ทั้งตอนสร้างและเปิดดัชนีเพื่อเลือก CUDA, Intel XPU หรือ Apple MPS ที่ใช้ได้ก่อน CPU หรือระบุ `--device mps`, `--device xpu` หรือ `--device cpu` เอง ชนิดตัวเลขตอนสร้างและเปิดดัชนีต้องตรงกัน การสร้างเวกเตอร์ทั้งคลังบน CPU อาจใช้เวลานาน
 
 หากต้องการลอง Typhoon กับดัชนีสามวิธีที่สร้างไว้แล้ว ให้เปิดเซิร์ฟเวอร์ดังนี้
 

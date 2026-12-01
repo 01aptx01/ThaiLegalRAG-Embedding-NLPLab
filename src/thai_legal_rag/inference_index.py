@@ -4,7 +4,7 @@ Index artifacts are intended to be loaded only from a trusted local directory:
 the vectorizer and Word2Vec model use joblib/pickle, which can execute code when
 loading an untrusted file. The corpus and manifest are plain JSON. BGE uses the
 same numeric choice as the evaluation pipeline: float16 on CUDA and float32 on
-CPU; the chosen dtype is recorded and checked when loading the index.
+CPU, MPS and XPU; the chosen dtype is recorded and checked when loading the index.
 """
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn.preprocessing import normalize
 
 from .config import RunConfig
+from .device import resolve_device
 from .data import DATASETS, search_text
 from .retrieval import METHODS, _tokenize, _word2vec_average, rank_exact
 
@@ -37,15 +38,7 @@ _NOTEBOOK_LABELS = OrderedDict(zip(("r1", "r2", "r3", "r4"), METHODS, strict=Tru
 
 
 def _device(device: str) -> str:
-    if device not in {"auto", "cpu", "cuda"}:
-        raise ValueError("device must be auto, cpu, or cuda")
-    if device != "auto":
-        return device
-    try:
-        import torch
-        return "cuda" if torch.cuda.is_available() else "cpu"
-    except ImportError:
-        return "cpu"
+    return resolve_device(device)
 
 
 def _load_corpus(revision: str | None) -> tuple[dict[str, dict[str, Any]], str]:

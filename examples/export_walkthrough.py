@@ -226,7 +226,7 @@ def main() -> None:
     parser.add_argument("--generator-revision", type=revision, help="Enable Typhoon at this pinned revision")
     parser.add_argument("--generator-bfloat16", action="store_true", help="Use bfloat16 for Typhoon weights")
     parser.add_argument("--max-new-tokens", type=int, default=RunConfig.max_new_tokens)
-    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="cpu")
+    parser.add_argument("--device", choices=("auto", "cpu", "cuda", "xpu", "mps"), default="cpu")
     args = parser.parse_args()
     output = args.output_dir.resolve()
     if output.exists():

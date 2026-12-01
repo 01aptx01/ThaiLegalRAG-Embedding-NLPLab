@@ -17,7 +17,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--retrieval-only", action="store_true", help="skip answer generation")
     defaults = RunConfig()
     run.add_argument("--output-dir", type=Path, default=defaults.output_dir)
-    run.add_argument("--device", choices=("auto", "cpu", "cuda"), default=defaults.device)
+    run.add_argument("--device", choices=("auto", "cpu", "cuda", "xpu", "mps"), default=defaults.device)
     run.add_argument("--seed", type=int, default=defaults.seed)
     run.add_argument("--pilot-questions", type=int, default=defaults.pilot_questions)
     run.add_argument("--pilot-generation-questions", type=int, default=defaults.pilot_generation_questions)

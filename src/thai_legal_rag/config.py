@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from .device import DEVICES
 
 
 @dataclass(frozen=True)
@@ -36,5 +37,5 @@ class RunConfig:
         for name in ("pilot_questions", "pilot_generation_questions", "test_generation_questions", "bge_batch_size"):
             if getattr(self, name) < 1:
                 raise ValueError(f"{name} must be at least 1")
-        if self.device not in {"auto", "cpu", "cuda"}:
-            raise ValueError("device must be auto, cpu, or cuda")
+        if self.device not in DEVICES:
+            raise ValueError(f"device must be one of {', '.join(DEVICES)}")

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import RunConfig
+from .device import resolve_device
 
 logger = logging.getLogger(__name__)
 PACKAGES = ["datasets", "pythainlp", "gensim", "scikit-learn", "sentence-transformers", "transformers", "torch", "numpy", "pandas", "scipy", "huggingface-hub", "tqdm"]
@@ -74,9 +75,7 @@ def run(config: RunConfig) -> Path:
     from .data import DATASETS, load_sources, prepare_data, select_generation_questions
     from .retrieval import run_retrieval, write_subset_summary
 
-    if config.device == "cuda" and not torch.cuda.is_available():
-        raise RuntimeError("CUDA was requested but is not available")
-    device = ("cuda" if torch.cuda.is_available() else "cpu") if config.device == "auto" else config.device
+    device = resolve_device(config.device)
     dtype = torch.float16 if device == "cuda" else torch.float32
     # Preserve the notebook's deterministic seed behavior, now including CUDA.
     import random
