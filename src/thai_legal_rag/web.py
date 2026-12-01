@@ -110,7 +110,19 @@ def _event_stream(index, generator, query, cancelled):
             with closing(generator.events(query.question, ranked[:RunConfig.top_k], index.corpus, cancelled)) as events:
                 for event in events:
                     if event.get("type") == "result":
-                        yield _structured_result(query.question, event, index.corpus) | {"method": method}
+                        result = _structured_result(query.question, event, index.corpus)
+                        if result["legal_citations"]:
+                            verifier = getattr(generator, "verify_answer", None)
+                            try:
+                                supported = callable(verifier) and verifier(
+                                    query.question, result["answer"], result["legal_citations"],
+                                )
+                            except Exception:
+                                logger.exception("Answer verification failed")
+                                supported = False
+                            if not supported:
+                                result.update(answer=ABSTAIN_TEXT, insufficient_data=True, legal_citations=[])
+                        yield result | {"method": method}
                     else:
                         yield {**event, "method": method}
         except Exception:

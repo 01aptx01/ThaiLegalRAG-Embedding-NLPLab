@@ -25,6 +25,9 @@ class Index:
 class Generator:
     model_id = "test-generator"
 
+    def verify_answer(self, question, answer, citations):
+        return True
+
     def events(self, question, retrieved_ids, corpus, cancelled):
         yield {"type": "delta", "text": "คำตอบ"}
         yield {
@@ -35,6 +38,20 @@ class Generator:
 
 @unittest.skipUnless(TestClient is not None, "install the web extra to test the HTTP API")
 class WorkspaceTests(unittest.TestCase):
+    def test_rejected_answer_is_not_published(self):
+        class RejectingGenerator(Generator):
+            def verify_answer(self, question, answer, citations):
+                return False
+
+        with TestClient(create_app(index=Index(), generator=RejectingGenerator())) as client:
+            response = client.post("/api/infer", json={
+                "question": "เจตนาฆ่าโทษกี่ปี", "methods": ["r1"], "generate": True,
+            })
+        result = next(json.loads(line) for line in response.iter_lines() if '"type": "result"' in line)
+        self.assertTrue(result["insufficient_data"])
+        self.assertEqual(result["answer"], "หลักฐานไม่เพียงพอ")
+        self.assertEqual(result["legal_citations"], [])
+
     def test_streams_retrieval_before_generation_for_each_selected_method(self):
         with TestClient(create_app(index=Index(), generator=Generator())) as client:
             self.assertEqual(client.get("/api/status").json()["corpus_size"], 1)

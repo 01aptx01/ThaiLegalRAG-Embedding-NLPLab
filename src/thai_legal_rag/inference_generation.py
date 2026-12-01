@@ -190,6 +190,32 @@ def canonicalize_answer(
 class LiveGenerator:
     """A loaded causal language model that streams decoded answer chunks."""
 
+    def verify_answer(self, question: str, answer: str, citations: Sequence[Mapping[str, str]]) -> bool:
+        """Ask the model to check relevance, support and completeness of a draft."""
+        import torch
+
+        evidence = "\n\n".join(f"[{row['id']}] {row['text']}" for row in citations)
+        messages = [
+            {"role": "system", "content": (
+                "ตรวจคำตอบกฎหมายอย่างเข้มงวด ตอบ YES หรือ NO เพียงคำเดียว "
+                "ตอบ YES เฉพาะเมื่อหลักฐานเกี่ยวข้องกับคำถามโดยตรง และรองรับคำตอบทุกข้อ "
+                "รวมทั้งเงื่อนไขและทางเลือกโทษทั้งหมดที่เกี่ยวข้อง หากไม่แน่ใจตอบ NO"
+            )},
+            {"role": "user", "content": f"คำถาม: {question}\nคำตอบ: {answer}\nหลักฐาน: {evidence}"},
+        ]
+        tokens = self.tokenizer.apply_chat_template(
+            messages, tokenize=True, add_generation_prompt=True, return_tensors="pt",
+        ).to(self.device)
+        if tokens.shape[-1] > self.max_input_tokens:
+            return False
+        with torch.inference_mode():
+            output = self.model.generate(
+                tokens, attention_mask=torch.ones_like(tokens), do_sample=False,
+                max_new_tokens=8, pad_token_id=self.tokenizer.eos_token_id,
+            )
+        verdict = self.tokenizer.decode(output[0, tokens.shape[-1]:], skip_special_tokens=True)
+        return verdict.strip() == "YES"
+
     def __init__(
         self,
         model: Any,
