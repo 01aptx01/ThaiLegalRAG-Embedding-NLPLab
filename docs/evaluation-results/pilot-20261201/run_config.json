@@ -1,0 +1,51 @@
+{
+  "mode": "pilot",
+  "seed": 42,
+  "device": "cpu",
+  "dtype": "torch.float32",
+  "datasets": {
+    "corpus": [
+      "VISAI-AI/nitibench-statute",
+      "ccl"
+    ],
+    "pilot": [
+      "airesearch/WangchanX-Legal-ThaiCCL-RAG",
+      "train"
+    ],
+    "test": [
+      "VISAI-AI/nitibench",
+      "ccl"
+    ]
+  },
+  "dataset_revisions": {
+    "corpus": "069e774f015a50e801dbe2055a29be580c54a83c",
+    "pilot": "654e1a10afc44ecaee36fd739bc90078dcc62388",
+    "test": "9f75697075e0f5691e3b821037b908c05f1821a7"
+  },
+  "bge": "BAAI/bge-m3",
+  "bge_revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "bge_max_tokens": 4096,
+  "bge_batch_size": 8,
+  "generator": "typhoon-ai/llama3.2-typhoon2-1b-instruct",
+  "generator_revision": "7513a054da229b9dde7c8cd1a7da57baa36ac59b",
+  "top_k": 5,
+  "rank_k": 10,
+  "max_input_tokens": 4096,
+  "max_new_tokens": 256,
+  "system_prompt": "ตอบคำถามกฎหมายเป็นภาษาไทยโดยใช้เฉพาะตัวบทที่ให้มา สรุปคำตอบและระบุเงื่อนไขสำคัญให้ชัดเจน คัดลอกรหัสมาตราพร้อมวงเล็บเหลี่ยมจากตัวบท วางทีละรหัสหลังข้อความที่มาตรานั้นรองรับ ใช้เฉพาะรหัสที่มีในตัวบท ถ้าหลักฐานไม่พอให้ขึ้นต้นด้วย 'หลักฐานไม่เพียงพอ'",
+  "generation_question_ids": [
+    "pilot-02357",
+    "pilot-01773",
+    "pilot-06617",
+    "pilot-05125"
+  ],
+  "versions": {
+    "datasets": "4.8.5",
+    "pythainlp": "5.4.0",
+    "gensim": "4.4.0",
+    "scikit-learn": "1.9.1",
+    "sentence-transformers": "5.7.0",
+    "transformers": "4.57.6",
+    "torch": "2.15.0"
+  }
+}

@@ -14,13 +14,13 @@ class SummarizeReviewTests(unittest.TestCase):
         self.run_dir = Path(self.temp.name)
         self.rows = [
             {"review_id": "A1", "method": "exact", "question_id": "Q1",
-             "gold_in_top_k": 1, "gold_in_prompt": 1},
+             "gold_in_top_k": 1, "gold_in_prompt": 1, "cited_ids": ["S00001"]},
             {"review_id": "A2", "method": "semantic", "question_id": "Q1",
-             "gold_in_top_k": 1, "gold_in_prompt": 0},
+             "gold_in_top_k": 1, "gold_in_prompt": 0, "cited_ids": []},
             {"review_id": "A3", "method": "exact", "question_id": "Q2",
-             "gold_in_top_k": 0, "gold_in_prompt": 0},
+             "gold_in_top_k": 0, "gold_in_prompt": 0, "cited_ids": []},
             {"review_id": "A4", "method": "semantic", "question_id": "Q2",
-             "gold_in_top_k": 1, "gold_in_prompt": 1},
+             "gold_in_top_k": 1, "gold_in_prompt": 1, "cited_ids": ["S00002"]},
         ]
         self.write_generation(self.rows)
 
@@ -43,32 +43,38 @@ class SummarizeReviewTests(unittest.TestCase):
         with (self.run_dir / name).open(encoding="utf-8-sig", newline="") as stream:
             return list(csv.DictReader(stream))
 
-    def test_requires_all_three_scores_for_every_method_in_a_question(self):
+    def test_blank_citation_support_does_not_drop_paired_answer_scores(self):
         self.write_scores([
             {"review_id": "A1", "coverage": "2", "contradiction": "0", "citation_support": "1"},
-            # Missing citation_support leaves Q1 incomplete, even though this
-            # row's other scores are present.
             {"review_id": "A2", "coverage": "1", "contradiction": "1", "citation_support": ""},
-            {"review_id": "A3", "coverage": "0", "contradiction": "0", "citation_support": "0"},
-            {"review_id": "A4", "coverage": "2", "contradiction": "1", "citation_support": "1"},
+            {"review_id": "A3", "coverage": "0", "contradiction": "0", "citation_support": ""},
+            {"review_id": "A4", "coverage": "2", "contradiction": "1", "citation_support": "0"},
         ])
 
         with self.assertLogs("thai_legal_rag.review", level="INFO") as logs:
             self.assertTrue(summarize_review(self.run_dir))
         summary = self.read_csv("human_summary.csv")
         self.assertEqual([r["method"] for r in summary], ["exact", "semantic"])
-        self.assertEqual(summary[0]["reviewed_answers"], "1")
-        self.assertEqual(summary[0]["mean_coverage"], "0.0")
+        self.assertEqual(summary[0]["reviewed_answers"], "2")
+        self.assertEqual(summary[0]["mean_coverage"], "1.0")
         self.assertEqual(summary[0]["answers"], "2")
-        self.assertEqual(summary[1]["reviewed_answers"], "1")
-        self.assertEqual(summary[1]["mean_coverage"], "2.0")
+        self.assertEqual(summary[0]["citation_rate"], "0.5")
+        self.assertEqual(summary[0]["citation_answers"], "1")
+        self.assertEqual(summary[0]["citation_support_rate"], "1.0")
+        self.assertEqual(summary[0]["citation_support_answers"], "1")
+        self.assertEqual(summary[1]["reviewed_answers"], "2")
+        self.assertEqual(summary[1]["mean_coverage"], "1.5")
         self.assertEqual(summary[1]["contradiction_rate"], "1.0")
+        self.assertEqual(summary[1]["citation_rate"], "0.5")
+        self.assertEqual(summary[1]["citation_support_rate"], "0.0")
+        self.assertEqual(summary[1]["citation_support_answers"], "1")
         self.assertIn("citation_support=2", " ".join(logs.output))
 
         stages = self.read_csv("human_evidence_stages.csv")
         self.assertEqual(
             {(r["method"], r["evidence_stage"], r["count"]) for r in stages},
-            {("exact", "retrieval_miss", "1"), ("semantic", "gold_in_prompt", "1")},
+            {("exact", "gold_in_prompt", "1"), ("exact", "retrieval_miss", "1"),
+             ("semantic", "context_omitted", "1"), ("semantic", "gold_in_prompt", "1")},
         )
 
     def test_all_blank_template_does_not_count_as_reviewed(self):
@@ -87,7 +93,8 @@ class SummarizeReviewTests(unittest.TestCase):
         with (self.run_dir / "human_summary.csv").open(encoding="utf-8-sig", newline="") as stream:
             reader = csv.reader(stream)
             self.assertEqual(next(reader), ["method", "reviewed_answers", "mean_coverage",
-                                             "contradiction_rate", "citation_support_rate", "answers"])
+                                             "contradiction_rate", "citation_rate", "citation_answers",
+                                             "citation_support_rate", "citation_support_answers", "answers"])
             self.assertEqual(list(reader), [])
 
     def test_rejects_duplicate_and_foreign_review_ids(self):

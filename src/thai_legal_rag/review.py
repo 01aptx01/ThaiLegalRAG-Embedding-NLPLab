@@ -25,7 +25,10 @@ HUMAN_SUMMARY_FIELDS = (
     "reviewed_answers",
     "mean_coverage",
     "contradiction_rate",
+    "citation_rate",
+    "citation_answers",
     "citation_support_rate",
+    "citation_support_answers",
     "answers",
 )
 STAGE_SUMMARY_FIELDS = ("method", "evidence_stage", "count", "mean_coverage")
@@ -111,6 +114,14 @@ def _mean(values: list[float]) -> float | str:
     return sum(values) / len(values) if values else ""
 
 
+def _has_citation(row: dict[str, Any]) -> bool:
+    cited_ids = row.get("cited_ids")
+    if cited_ids is not None:
+        return bool(cited_ids)
+    total_citations = row.get("total_citations")
+    return bool(total_citations)
+
+
 def _write_csv(path: Path, fields: tuple[str, ...], rows: list[dict[str, Any]]) -> None:
     with path.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields, extrasaction="ignore")
@@ -121,9 +132,10 @@ def _write_csv(path: Path, fields: tuple[str, ...], rows: list[dict[str, Any]]) 
 def summarize_review(run_dir: Path, scores_path: Path | None = None) -> bool:
     """Import ``review_scored.csv`` and write summaries for complete questions.
 
-    A question is complete when every method has a score row with all three
-    rubric values present, matching the notebook's paired analysis. Blank
-    cells are accepted in the input file but do not make an answer reviewed.
+    A question is complete when every method has coverage and contradiction
+    scores. Citation support is summarized among rows that have that score.
+    Blank cells are accepted in the input file and excluded only from the
+    metric they leave unanswered.
     Returns ``False`` when no question is complete.
     Missing score files raise ``FileNotFoundError`` so the CLI can report the
     expected location clearly.
@@ -161,7 +173,10 @@ def summarize_review(run_dir: Path, scores_path: Path | None = None) -> bool:
         for question_id, method_rows in scored_by_question.items()
         if all(
             method in method_rows
-            and all(method_rows[method][1][metric] is not None for metric in SCORE_RANGES)
+            and all(
+                method_rows[method][1][metric] is not None
+                for metric in ("coverage", "contradiction")
+            )
             for method in methods
         )
     }
@@ -182,12 +197,16 @@ def summarize_review(run_dir: Path, scores_path: Path | None = None) -> bool:
             coverages = [s["coverage"] for _, s in records if s["coverage"] is not None]
             contradictions = [s["contradiction"] for _, s in records if s["contradiction"] is not None]
             citation_support = [s["citation_support"] for _, s in records if s["citation_support"] is not None]
+            cited_answers = sum(_has_citation(row) for row, _ in records)
             summary_rows.append({
                 "method": method,
                 "reviewed_answers": len(records),
                 "mean_coverage": _mean(coverages),
                 "contradiction_rate": _mean(contradictions),
+                "citation_rate": cited_answers / len(records) if records else "",
+                "citation_answers": cited_answers,
                 "citation_support_rate": _mean(citation_support),
+                "citation_support_answers": len(citation_support),
                 "answers": answer_counts[method],
             })
 

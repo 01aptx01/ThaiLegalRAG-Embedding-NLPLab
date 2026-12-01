@@ -1,0 +1,5 @@
+method,answers,citation_rate,valid_citations,total_citations,gold_citation_rate,gold_in_prompt_rate,mean_context_recall,abstention_rate,mean_input_tokens,mean_output_tokens,output_token_limit_rate,mean_generation_seconds,citation_validity
+R1 Binary BoW,4,0.25,2,2,0.0,0.5,0.1875,0.0,833.25,249.5,0.75,29.227573978998407,1.0
+R2 TF-IDF,4,0.5,3,3,0.0,1.0,0.75,0.0,1446.25,256.0,1.0,25.740587260497705,1.0
+R3 Word2Vec,4,0.75,3,3,0.0,0.0,0.0,0.0,2073.0,256.0,1.0,29.62336847924962,1.0
+R4 BGE-M3,4,0.0,0,0,0.0,1.0,0.9375,0.0,1788.0,190.0,0.5,20.975899625002057,
