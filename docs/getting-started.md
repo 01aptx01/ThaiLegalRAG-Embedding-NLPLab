@@ -1,5 +1,9 @@
 # เริ่มใช้งาน
 
+กลับไปที่ [คู่มือหลัก](README.md) เพื่อดูเส้นทางตั้งแต่ข้อมูลถึงคำตอบ
+
+รันคำสั่งจากรากโปรเจกต์ ใช้ขั้นตอน CPU เพื่อทดลองค้นก่อน แล้วค่อยเลือกเปิด BGE-M3 หรือ Typhoon ตามงาน
+
 ## เตรียมเครื่อง
 
 - Python 3.10 ขึ้นไป และ `pip`
@@ -11,7 +15,7 @@
 
 ```bash
 git clone https://github.com/01aptx01/ThaiLegalRAG-Embedding-NLPLab.git
-cd ThaiLegal-Embedding-NLPLab
+cd ThaiLegalRAG-Embedding-NLPLab
 ```
 
 หากกำลังลองโค้ดจาก Pull Request ให้ checkout branch ของ PR ก่อนติดตั้ง
@@ -60,7 +64,15 @@ thai-legal-rag-web build-index --output inference_index/full --device cuda
 thai-legal-rag-web serve --index inference_index/full --device cuda
 ```
 
-ถ้าต้องการสร้างคำตอบด้วย Typhoon แต่จะใช้เฉพาะสามวิธีค้นเดิม ให้ชี้ `--index` ไปยังดัชนีที่สร้างด้วย `--no-dense` และเอา `--retrieval-only` ออกจากคำสั่ง `serve` ลดจำนวน token ที่อนุญาตให้ตอบได้ด้วย `--max-new-tokens` ซึ่งรับค่า 1–256
+ถ้าเครื่องไม่มี CUDA ให้เปลี่ยนเป็น `--device cpu` ทั้งตอนสร้างและเปิดดัชนี BGE-M3 การสร้างเวกเตอร์ทั้งคลังบน CPU อาจใช้เวลานาน
+
+หากต้องการลอง Typhoon กับดัชนีสามวิธีที่สร้างไว้แล้ว ให้เปิดเซิร์ฟเวอร์ดังนี้
+
+```bash
+thai-legal-rag-web serve --index inference_index --device cpu --max-new-tokens 128
+```
+
+`--max-new-tokens` รับค่า 1–256 ถ้ายังเปิดเซิร์ฟเวอร์เดิม ให้หยุดก่อนหรือเลือกพอร์ตเพิ่มเติมด้วย `--port 8001`
 
 ## รันการทดลองจาก Terminal
 
