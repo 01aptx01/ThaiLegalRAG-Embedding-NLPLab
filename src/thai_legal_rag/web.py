@@ -32,6 +32,7 @@ from .inference_generation import assess_answer, citation_audit, grounded_excerp
 from .typhoon_api import API_KEY_ENV, DEFAULT_MAX_NEW_TOKENS, MAX_NEW_TOKENS, TyphoonAPIError, TyphoonAPIGenerator
 
 logger = logging.getLogger(__name__)
+DEFAULT_EVALUATION_RUN = Path("docs/evaluation-results/test-20261205")
 
 
 def _structured_result(question: str, event: dict, corpus) -> dict:
@@ -208,6 +209,8 @@ def create_app(
     typhoon_config: TyphoonAPIConfig = DEFAULT_TYPHOON_API_CONFIG,
 ) -> FastAPI:
     runtime_config = web_config if web_config is not None else DEFAULT_WEB_CONFIG
+    if evaluation_dir is None and (DEFAULT_EVALUATION_RUN / "retrieval_summary.csv").is_file():
+        evaluation_dir = DEFAULT_EVALUATION_RUN.resolve()
     configured_index_dir = (
         index_dir if index_dir is not None else web_config.index_dir if web_config is not None else None
     )
@@ -359,7 +362,7 @@ def main(argv: list[str] | None = None) -> int:
     serve = commands.add_parser("serve", help="start the API and serve the compiled frontend")
     serve.add_argument("--index", type=Path, default=web_defaults.index_dir)
     serve.add_argument("--frontend", type=Path, default=web_defaults.frontend_dir)
-    serve.add_argument("--evaluation-run", type=Path)
+    serve.add_argument("--evaluation-run", type=Path, help="override the bundled CCL Test results")
     serve.add_argument(
         "--max-new-tokens", type=int,
         help=f"answer budget (default: {typhoon_defaults.default_max_new_tokens})",
