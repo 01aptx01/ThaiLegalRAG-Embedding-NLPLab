@@ -9,7 +9,7 @@
 - Python 3.10 ขึ้นไป และ `pip`
 - Node.js 22 พร้อม npm สำหรับ build หน้าเว็บ
 - อินเทอร์เน็ตสำหรับดาวน์โหลดชุดข้อมูลและโมเดลจาก Hugging Face ครั้งแรก
-- CPU ใช้กับ Binary BoW, TF-IDF และ Word2Vec ได้ หากจะสร้างดัชนี BGE-M3 ครบทั้งคลังหรือเปิด Typhoon ใช้งานบ่อย แนะนำเครื่องที่ PyTorch มองเห็น CUDA
+- CPU ใช้กับ Binary BoW, TF-IDF และ Word2Vec ได้ ส่วนการสร้างดัชนี BGE-M3 ทั้งคลังอาจใช้เวลาและหน่วยความจำมาก; Typhoon ประมวลผลผ่าน API
 
 ถ้ายังไม่มีโค้ดในเครื่อง ให้ clone repo แล้วเปิด terminal ในโฟลเดอร์โปรเจกต์
 
@@ -49,11 +49,11 @@ cd ..
 สร้างดัชนีบน CPU และเปิดเซิร์ฟเวอร์
 
 ```bash
-thai-legal-rag-web build-index --no-dense --device cpu
-thai-legal-rag-web serve --retrieval-only --device cpu
+thai-legal-rag-web build-index --output inference_index/sparse --no-dense --device cpu
+thai-legal-rag-web serve --index inference_index/sparse --retrieval-only --device cpu --evaluation-run docs/evaluation-results/pilot-100-reused-index
 ```
 
-เปิด [http://127.0.0.1:8000](http://127.0.0.1:8000) แล้วลองถามว่า “บุคคลบรรลุนิติภาวะเมื่ออายุเท่าใด” เลือก TF-IDF และกดค้นหลักฐาน จากนั้นเปิดตัวบทในผลค้น โหมดนี้ใช้สามวิธีและปิดการสร้างคำตอบ ดัชนีอยู่ใน `inference_index/` หากจะเปิดใหม่ ให้รันเฉพาะ `serve` จากโฟลเดอร์เดิม
+เปิด [http://127.0.0.1:8000](http://127.0.0.1:8000) แล้วลองถามว่า “บุคคลบรรลุนิติภาวะเมื่ออายุเท่าใด” เลือก TF-IDF และกดค้นหลักฐาน จากนั้นเปิดตัวบทในผลค้น โหมดนี้ใช้สามวิธีและปิดการสร้างคำตอบ ดัชนีอยู่ใน `inference_index/sparse` หากจะเปิดใหม่ ให้รันเฉพาะ `serve` จากโฟลเดอร์เดิม
 
 ## เปิดทั้งสี่วิธีและสร้างคำตอบ
 
@@ -62,8 +62,8 @@ thai-legal-rag-web serve --retrieval-only --device cpu
 ```bash
 read -rs TYPHOON_API_KEY
 export TYPHOON_API_KEY
-thai-legal-rag-web build-index --output inference_index/full --device cuda
-thai-legal-rag-web serve --index inference_index/full --device cuda
+thai-legal-rag-web build-index --output inference_index/full --device auto
+thai-legal-rag-web serve --index inference_index/full --device auto --evaluation-run docs/evaluation-results/pilot-100-reused-index
 ```
 
 ใช้ `--device auto` ทั้งตอนสร้างและเปิดดัชนีเพื่อเลือก CUDA, Intel XPU หรือ Apple MPS ที่ใช้ได้ก่อน CPU หรือระบุ `--device mps`, `--device xpu` หรือ `--device cpu` เอง ชนิดตัวเลขตอนสร้างและเปิดดัชนีต้องตรงกัน การสร้างเวกเตอร์ทั้งคลังบน CPU อาจใช้เวลานาน
@@ -71,7 +71,7 @@ thai-legal-rag-web serve --index inference_index/full --device cuda
 หากต้องการลอง Typhoon กับดัชนีสามวิธีที่สร้างไว้แล้ว ให้เปิดเซิร์ฟเวอร์ดังนี้
 
 ```bash
-thai-legal-rag-web serve --index inference_index --device cpu
+thai-legal-rag-web serve --index inference_index/sparse --device cpu
 ```
 
 เว็บใช้ `typhoon-v2.5-30b-a3b-instruct` ผ่าน Typhoon API ค่าเริ่มต้นของ `--max-new-tokens` คือ 1,024 และรับค่า 1–1,536 เมื่อคำตอบถูกตัด ระบบลองอีกครั้งด้วยงบ 1,536 token ถ้ายังเปิดเซิร์ฟเวอร์เดิม ให้หยุดก่อนหรือเลือกพอร์ตเพิ่มเติมด้วย `--port 8001`

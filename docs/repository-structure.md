@@ -10,7 +10,7 @@
 | --- | --- |
 | [`src/`](../src/) | เก็บแพ็กเกจ Python ที่ติดตั้งได้จากรากโปรเจกต์ โดยโค้ดอยู่ใน [`src/thai_legal_rag/`](../src/thai_legal_rag/) ทั้งคำสั่งทดลองและเซิร์ฟเวอร์ inference |
 | [`frontend/`](../frontend/) | เก็บหน้าเว็บ TypeScript และการตั้งค่า Vite โค้ดที่ผู้ใช้โต้ตอบอยู่ใน [`frontend/src/`](../frontend/src/) |
-| [`notebooks/`](../notebooks/) | เก็บ Notebook สำหรับนำเสนอ EDA การสร้างเวกเตอร์ การจัดอันดับ การประเมิน และตัวอย่างคำตอบจากสี่วิธีค้น |
+| [`notebooks/`](../notebooks/) | เก็บ Notebook สำหรับนำเสนอ โดยบางเซลล์อ้างถึงไฟล์ผลเก่าที่ไม่มีใน repository ปัจจุบัน |
 | [`examples/`](../examples/) | เก็บสคริปต์สร้างตัวอย่างอธิบายเส้นทางจากข้อมูลไปถึงคำตอบ |
 | [`tests/`](../tests/) | เก็บชุดทดสอบ Python สำหรับส่วนทดลอง ดัชนี และ API |
 | [`docs/`](./) | เก็บคู่มือ ตัวอย่างผลรัน และภาพหน้าจอสำหรับอ่านประกอบ |
@@ -23,7 +23,7 @@
 | รวมคะแนนจากคนตรวจ | `thai-legal-rag review` รับตำแหน่งโฟลเดอร์ผลรันผ่าน [`cli.py`](../src/thai_legal_rag/cli.py) แล้วให้ [`review.py`](../src/thai_legal_rag/review.py) ตรวจว่าคำถามใดให้คะแนนครบทุกวิธีก่อนสรุปผล |
 | ไล่คำถามจากหน้าเว็บถึงคำตอบ | [`main.ts`](../frontend/src/main.ts) ส่งคำถามไปที่ `POST /api/infer` ใน [`web.py`](../src/thai_legal_rag/web.py) เซิร์ฟเวอร์ค้นตัวบทผ่าน [`inference_index.py`](../src/thai_legal_rag/inference_index.py) แล้วส่งตัวบทไปที่ [`inference_generation.py`](../src/thai_legal_rag/inference_generation.py) เมื่อเปิดการสร้างคำตอบ |
 | ตามว่าคะแนนในหน้า Evaluate มาจากไหน | [`retrieval.py`](../src/thai_legal_rag/retrieval.py) เขียน `retrieval_summary.csv` ตอนรันการทดลอง และ [`web.py`](../src/thai_legal_rag/web.py) อ่านไฟล์จากตำแหน่ง `--evaluation-run` ให้หน้าเว็บทาง `GET /api/evaluate` |
-| ตามผลรันจริงทีละขั้น | เปิด [Notebook แสดงผลตัวอย่าง](examples/output_preview.ipynb) หรือ [รายงานสองคำถาม](examples/run/cases.md) แล้วเปิดสคริปต์ [`export_walkthrough.py`](../examples/export_walkthrough.py) เมื่อต้องการดูวิธีสร้างไฟล์เบื้องหลัง |
+| ตรวจผลการทดลอง | เปิด [ผล pilot รายข้อ](evaluation-results/pilot-100-reused-index/retrieval_rows.jsonl) และ [manifest](evaluation-results/pilot-100-reused-index/manifest.json) |
 
 ## ส่วนประกอบของระบบ
 
@@ -37,7 +37,7 @@
 | การทดสอบ | [tests/](../tests/) มีชุดทดสอบการจับคู่ข้อมูล การจัดอันดับ prompt ดัชนี API และการรวมคะแนนคนตรวจ รันด้วย `python -m unittest discover -s tests -v` |
 | สคริปต์ประกอบ | [export_walkthrough.py](../examples/export_walkthrough.py) ส่งออกข้อมูลตัวอย่าง เช่น เวกเตอร์และผลจัดอันดับ ส่วน [render_cases.py](../examples/render_cases.py) สร้างรายงาน Markdown จากไฟล์ผลรัน |
 
-เปิด [คู่มือหลัก](README.md) เพื่อเลือกเอกสารตามงาน และดูที่มาและรายการไฟล์ใน [ผลรันตัวอย่าง](examples/README.md) หรือ [ภาพหน้าจอ](screenshots/README.md)
+เปิด [คู่มือหลัก](README.md) เพื่อเลือกเอกสารตามงาน และดู [ที่มาของภาพหน้าจอ](screenshots/README.md)
 
 ## โฟลเดอร์ที่เกิดขึ้นเมื่อรันบนเครื่อง
 

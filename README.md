@@ -109,7 +109,7 @@ thai-legal-rag run --mode pilot --retrieval-only
 | [`docs/`](docs/) | คู่มือและผลประเมินที่เก็บใน repository |
 | [`notebooks/`](notebooks/) | Notebook สำหรับนำเสนอ ซึ่งอ้างถึงไฟล์ผลตัวอย่างบางส่วนที่ยังไม่มีใน repository ปัจจุบัน |
 
-ดู [โครงสร้างโปรเจกต์](docs/repository-structure.md), [ข้อมูลและการจับคู่มาตรา](docs/data.md) และ [หน้าเว็บและ API](docs/inference-web.md) สำหรับรายละเอียดเพิ่มเติม เอกสารบางหน้ามีลิงก์ไปยัง `docs/examples/` หรือผลรันเก่าที่ไม่ได้รวมไว้ใน repository ปัจจุบัน
+ดู [โครงสร้างโปรเจกต์](docs/repository-structure.md), [ข้อมูลและการจับคู่มาตรา](docs/data.md) และ [หน้าเว็บและ API](docs/inference-web.md) สำหรับรายละเอียดเพิ่มเติม
 
 ## ทดสอบและร่วมพัฒนา
 
