@@ -6,6 +6,8 @@
 
 ผล pilot สี่วิธีจากคลัง 5,127 มาตราและคำถาม 40 ข้อดูได้ที่ [คะแนนรวม](evaluation-results/pilot-20261201/retrieval_summary.csv), [ผลรายข้อ](evaluation-results/pilot-20261201/retrieval_rows.jsonl) และ [รุ่นข้อมูลกับการตั้งค่ารัน](evaluation-results/pilot-20261201/manifest.json) รอบนี้สร้างคำตอบจาก 4 คำถาม จึงใช้ดูการทำงานรายกรณี ยังใช้แทนผลประเมินคำตอบจากคนไม่ได้
 
+ผลทดสอบการค้น CCL ครบ 3,729 ข้อใช้ดัชนีเว็บที่เตรียมไว้สำหรับคลัง 5,127 มาตรา และคำนวณคะแนนด้วยตัววัดเดียวกับ benchmark ดู [คะแนนชุดทดสอบ](evaluation-results/test-20261205/retrieval_summary.csv), [ข้อมูลรอบประเมิน](evaluation-results/test-20261205/manifest.json) และ [EDA ของคลังเต็ม](evaluation-results/test-20261205/eda_summary.json)
+
 ## เลือกรอบที่จะรัน
 
 | คำสั่ง | คำถามที่ใช้และผลที่ได้ |

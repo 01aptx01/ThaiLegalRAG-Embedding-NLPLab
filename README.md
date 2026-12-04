@@ -7,6 +7,7 @@
   </p>
   <p>
     <a href="docs/README.md">คู่มือ</a> ·
+    <a href="notebooks/Thai_Legal_RAG_Clean.ipynb">Notebook สำหรับนำเสนอ</a> ·
     <a href="#ตัวอย่างผลรันจริง">ตัวอย่างผลรันจริง</a> ·
     <a href="docs/getting-started.md#เปิดหน้าเว็บบนเครื่อง">เปิดเดโมบนเครื่อง</a> ·
     <a href="https://github.com/01aptx01/ThaiLegalRAG-Embedding-NLPLab/issues/new">แจ้งปัญหาหรือเสนอฟีเจอร์</a>
