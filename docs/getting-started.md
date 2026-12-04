@@ -57,9 +57,11 @@ thai-legal-rag-web serve --retrieval-only --device cpu
 
 ## เปิดทั้งสี่วิธีและสร้างคำตอบ
 
-สร้างดัชนีครบในอีกโฟลเดอร์หนึ่ง แล้วเริ่มเว็บโดยเปิด Typhoon
+สร้างดัชนีครบในอีกโฟลเดอร์หนึ่ง แล้วเริ่มเว็บโดยตั้ง `TYPHOON_API_KEY` ใน environment ของ backend ใช้คีย์จาก [Typhoon Playground](https://playground.opentyphoon.ai/) ตัวอย่างนี้ใช้ Bash หรือ Zsh
 
 ```bash
+read -rs TYPHOON_API_KEY
+export TYPHOON_API_KEY
 thai-legal-rag-web build-index --output inference_index/full --device cuda
 thai-legal-rag-web serve --index inference_index/full --device cuda
 ```
@@ -69,10 +71,10 @@ thai-legal-rag-web serve --index inference_index/full --device cuda
 หากต้องการลอง Typhoon กับดัชนีสามวิธีที่สร้างไว้แล้ว ให้เปิดเซิร์ฟเวอร์ดังนี้
 
 ```bash
-thai-legal-rag-web serve --index inference_index --device cpu --max-new-tokens 128
+thai-legal-rag-web serve --index inference_index --device cpu
 ```
 
-`--max-new-tokens` รับค่า 1–256 ถ้ายังเปิดเซิร์ฟเวอร์เดิม ให้หยุดก่อนหรือเลือกพอร์ตเพิ่มเติมด้วย `--port 8001`
+เว็บใช้ `typhoon-v2.5-30b-a3b-instruct` ผ่าน Typhoon API ค่าเริ่มต้นของ `--max-new-tokens` คือ 1,024 และรับค่า 1–1,536 เมื่อคำตอบถูกตัด ระบบลองอีกครั้งด้วยงบ 1,536 token ถ้ายังเปิดเซิร์ฟเวอร์เดิม ให้หยุดก่อนหรือเลือกพอร์ตเพิ่มเติมด้วย `--port 8001`
 
 ## รันการทดลองจาก Terminal
 

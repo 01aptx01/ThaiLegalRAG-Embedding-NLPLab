@@ -25,6 +25,19 @@ SYSTEM_PROMPT = (
 _CITATION_RE = re.compile(r"\[(S\d{5})\]", flags=re.ASCII)
 
 
+def _prompt_messages(
+    question: str,
+    blocks: Sequence[str],
+    system_prompt: str = SYSTEM_PROMPT,
+    prompt_footer: str = "",
+) -> list[dict[str, str]]:
+    evidence = "\n\n".join(blocks) or "(ไม่มีตัวบท)"
+    return [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": f"คำถาม\n{question}\n\nตัวบท\n{evidence}{prompt_footer}"},
+    ]
+
+
 def _prompt_ids(
     question: str,
     blocks: Sequence[str],
@@ -32,12 +45,8 @@ def _prompt_ids(
     system_prompt: str = SYSTEM_PROMPT,
     prompt_footer: str = "",
 ) -> Any:
-    evidence = "\n\n".join(blocks) or "(ไม่มีตัวบท)"
     input_ids = tokenizer.apply_chat_template(
-        [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": f"คำถาม\n{question}\n\nตัวบท\n{evidence}{prompt_footer}"},
-        ],
+        _prompt_messages(question, blocks, system_prompt, prompt_footer),
         tokenize=True,
         add_generation_prompt=True,
         return_tensors="pt",

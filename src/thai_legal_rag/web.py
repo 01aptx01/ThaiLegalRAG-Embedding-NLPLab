@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 from .config import RunConfig
 from .generation import ABSTAIN_TEXT
 from .inference_generation import assess_answer, citation_audit, grounded_excerpt
+from .typhoon_api import API_KEY_ENV, DEFAULT_MAX_NEW_TOKENS, MAX_NEW_TOKENS, TyphoonAPIError, TyphoonAPIGenerator
 
 logger = logging.getLogger(__name__)
 
@@ -123,6 +124,8 @@ def _event_stream(index, generator, query, cancelled):
                                 supported = callable(verifier) and verifier(
                                     query.question, result["answer"], result["legal_citations"],
                                 )
+                            except TyphoonAPIError:
+                                raise
                             except Exception:
                                 logger.exception("Answer verification failed")
                                 supported = False
@@ -145,8 +148,14 @@ def _event_stream(index, generator, query, cancelled):
                                     elif result["answer_issue"] == "no_answer":
                                         excerpt_ids = result.get("candidate_ids", [])
                                     excerpt = finder(query.question, excerpt_ids, index.corpus, cancelled)
+                                except TyphoonAPIError:
+                                    raise
                                 except Exception:
                                     logger.exception("Could not recover an excerpt from the candidate statutes")
+                            verify_excerpt = getattr(generator, "verify_excerpt", None)
+                            if excerpt and callable(verify_excerpt) and not cancelled.is_set():
+                                if not verify_excerpt(query.question, excerpt):
+                                    excerpt = None
                             if cancelled.is_set():
                                 return
                             if excerpt:
@@ -154,6 +163,10 @@ def _event_stream(index, generator, query, cancelled):
                         yield result | {"method": method}
                     else:
                         yield {**event, "method": method}
+        except TyphoonAPIError as error:
+            if cancelled.is_set():
+                return
+            yield {"type": "error", "method": method, "message": str(error)}
         except Exception:
             if cancelled.is_set():
                 return
@@ -182,7 +195,7 @@ def create_app(
     device: str = "auto",
     generator_revision: str | None = None,
     retrieval_only: bool = False,
-    max_new_tokens: int = RunConfig.max_new_tokens,
+    max_new_tokens: int | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -190,17 +203,33 @@ def create_app(
             from .inference_index import InferenceIndex
 
             app.state.index = InferenceIndex.load(index_dir, device=device)
+        cloud_generator = None
         if app.state.index is not None and generator is None and index_dir is not None and not retrieval_only:
-            from .inference_generation import LiveGenerator
+            if generator_revision is None:
+                cloud_generator = TyphoonAPIGenerator.load(
+                    max_new_tokens if max_new_tokens is not None else DEFAULT_MAX_NEW_TOKENS,
+                )
+                app.state.generator = cloud_generator
+                if cloud_generator is None:
+                    app.state.generator_hint = f"ตั้ง {API_KEY_ENV} ที่ backend แล้วเริ่มเซิร์ฟเวอร์ใหม่"
+                    logger.warning("%s is missing; the workspace can search without generating", API_KEY_ENV)
+            else:
+                from .inference_generation import LiveGenerator
 
-            app.state.generator = LiveGenerator.load(
-                device=device, revision=generator_revision, max_new_tokens=max_new_tokens
-            )
-        yield
+                app.state.generator = LiveGenerator.load(
+                    device=device, revision=generator_revision,
+                    max_new_tokens=max_new_tokens if max_new_tokens is not None else RunConfig.max_new_tokens,
+                )
+        try:
+            yield
+        finally:
+            if cloud_generator is not None:
+                cloud_generator.close()
 
     app = FastAPI(title="Thai Legal RAG", lifespan=lifespan)
     app.state.index = index
     app.state.generator = generator
+    app.state.generator_hint = None
     worker_slot = BoundedSemaphore(1)
 
     @app.get("/api/status")
@@ -215,6 +244,7 @@ def create_app(
             ),
             "generator": live_generator.model_id if live_generator is not None else None,
             "generator_revision": getattr(live_generator, "revision", None),
+            "generator_hint": request.app.state.generator_hint,
             "corpus_size": len(live_index.corpus) if live_index is not None else 0,
             "corpus_revision": live_index.corpus_revision if live_index is not None else None,
         }
@@ -236,7 +266,8 @@ def create_app(
         if any(method not in live_index.methods for method in query.methods):
             raise HTTPException(422, "Retriever ที่เลือกยังไม่พร้อมใช้งาน")
         if query.generate and live_generator is None:
-            raise HTTPException(409, "เซิร์ฟเวอร์นี้เปิดเฉพาะการค้นหลักฐาน")
+            detail = request.app.state.generator_hint or "เซิร์ฟเวอร์นี้เปิดเฉพาะการค้นหลักฐาน"
+            raise HTTPException(409, detail)
 
         cancelled = Event()
 
@@ -311,8 +342,8 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--index", type=Path, default=Path("inference_index"))
     serve.add_argument("--frontend", type=Path, default=Path("frontend/dist"))
     serve.add_argument("--evaluation-run", type=Path)
-    serve.add_argument("--generator-revision")
-    serve.add_argument("--max-new-tokens", type=int, default=RunConfig.max_new_tokens)
+    serve.add_argument("--generator-revision", help="use the local Hugging Face generator at this revision")
+    serve.add_argument("--max-new-tokens", type=int, help="answer budget (default: 1024 cloud, 256 local)")
     serve.add_argument("--retrieval-only", action="store_true")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -332,8 +363,9 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    if not 1 <= args.max_new_tokens <= 256:
-        parser.error("--max-new-tokens must be between 1 and 256")
+    max_new_tokens = RunConfig.max_new_tokens if args.generator_revision else MAX_NEW_TOKENS
+    if args.max_new_tokens is not None and not 1 <= args.max_new_tokens <= max_new_tokens:
+        parser.error(f"--max-new-tokens must be between 1 and {max_new_tokens}")
 
     if not (args.frontend / "index.html").is_file():
         parser.error(f"Frontend build missing at {args.frontend}. Run npm ci and npm run build in frontend/.")
