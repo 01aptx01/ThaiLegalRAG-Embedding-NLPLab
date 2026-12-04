@@ -19,6 +19,8 @@
 
 Generator ของเว็บส่งคำถามและตัวบทของแต่ละ Retriever ไปยัง `typhoon-v2.5-30b-a3b-instruct` ผ่าน Typhoon API ที่ `temperature=0` ระบบใช้ tokenizer ของ Typhoon ตรวจงบข้อความเข้า 6,144 token โดยข้ามมาตราที่ใส่ไม่ครบ หากคำตอบที่ขอด้วยงบเริ่มต้น 1,024 token ถูกตัด ระบบลองอีกครั้งด้วยงบ 1,536 token ตัวเลขการใช้งานใน Trace มาจาก API สำหรับคำขอร่างคำตอบที่ใช้จริง หากต้องการจำลองการรันเว็บแบบเดิมบนเครื่อง ให้ระบุ `--generator-revision` ของโมเดลท้องถิ่น
 
+ดูค่าเริ่มต้นที่ [config.py](../src/thai_legal_rag/config.py) โดย `RetrievalConfig` กำหนด Top K ที่ใช้ร่วมกัน, `WebConfig` กำหนดค่าเซิร์ฟเวอร์ และ `TyphoonAPIConfig` กำหนดรุ่นโมเดล งบ token และการเชื่อมต่อ ตั้ง `TYPHOON_API_KEY` ผ่าน environment ของ backend และใช้ `serve --help` ดูค่าที่กำหนดรายรอบได้จาก CLI
+
 ใน Evaluate เลือก metric เพื่อเทียบคะแนน ดูแนวโน้ม Recall ตามค่า k และเทียบเวลาค้นหรือเวลาสร้างดัชนีตามข้อมูลที่มี กดกราฟเพื่อดูรายละเอียดราย Retriever หรือเปิดตารางเต็มเพื่ออ่านค่าต้นฉบับทุกคอลัมน์
 
 ## เรียก API จาก Terminal

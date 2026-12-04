@@ -10,6 +10,7 @@ try:
 except ImportError:
     TestClient = None
 else:
+    from thai_legal_rag.config import RetrievalConfig, WebConfig
     from thai_legal_rag.web import create_app
 
 
@@ -38,6 +39,46 @@ class Generator:
 
 @unittest.skipUnless(TestClient is not None, "install the web extra to test the HTTP API")
 class WorkspaceTests(unittest.TestCase):
+    def test_custom_retrieval_config_controls_rank_and_generation_depth_and_status(self):
+        class ExpandedIndex(Index):
+            corpus = {
+                "S00001": dict(Index.corpus["S00001"]),
+                "S00002": {"law_name": "กฎหมาย", "section_num": "2", "section_content": "มาตราสอง"},
+            }
+
+            def __init__(self):
+                self.limits = []
+
+            def search(self, question, method, limit):
+                self.limits.append(limit)
+                return list(self.corpus)[:limit]
+
+        class CaptureGenerator(Generator):
+            def events(self, question, retrieved_ids, corpus, cancelled):
+                self.retrieved_ids = list(retrieved_ids)
+                yield from super().events(question, retrieved_ids, corpus, cancelled)
+
+        index = ExpandedIndex()
+        generator = CaptureGenerator()
+        with tempfile.TemporaryDirectory() as tmp:
+            frontend_dir = Path(tmp) / "frontend"
+            (frontend_dir / "assets").mkdir(parents=True)
+            config = WebConfig(
+                index_dir=Path(tmp) / "unused-index",
+                frontend_dir=frontend_dir,
+                retrieval=RetrievalConfig(top_k=1, rank_k=2),
+            )
+            with TestClient(create_app(index=index, generator=generator, web_config=config)) as client:
+                status = client.get("/api/status").json()
+                response = client.post("/api/infer", json={
+                    "question": "คำถาม", "methods": ["r1"], "generate": True,
+                })
+
+        self.assertEqual((status["top_k"], status["rank_k"]), (1, 2))
+        self.assertEqual(index.limits, [2])
+        self.assertEqual(generator.retrieved_ids, ["S00001"])
+        self.assertEqual(response.status_code, 200)
+
     def test_rejected_answer_is_not_published(self):
         class RejectingGenerator(Generator):
             def verify_answer(self, question, answer, citations):

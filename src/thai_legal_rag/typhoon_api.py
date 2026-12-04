@@ -10,6 +10,7 @@ from typing import Any, Mapping, Sequence
 
 import httpx
 
+from .config import DEFAULT_TYPHOON_API_CONFIG, TyphoonAPIConfig
 from .generation import _CITATION_RE, _prompt_messages
 from .inference_generation import (
     EXCERPT_PROMPT, SELECTION_PROMPT, SOURCE_PROMPT, _NUMBER_LIST_RE, _is_abstention,
@@ -17,16 +18,15 @@ from .inference_generation import (
 )
 
 
-MODEL_ID = "typhoon-v2.5-30b-a3b-instruct"
-API_URL = "https://api.opentyphoon.ai/v1/chat/completions"
-API_KEY_ENV = "TYPHOON_API_KEY"
-TOKENIZER_ID = "typhoon-ai/typhoon2.5-qwen3-30b-a3b"
-TOKENIZER_REVISION = "8f3c10ed144b49c24341b7dda2cfb76c1ced8514"
-# The documented Chat Completions budget is 8192 shared tokens. Keep 512
-# available for any difference between the local and server chat templates.
-MAX_INPUT_TOKENS = 6144
-DEFAULT_MAX_NEW_TOKENS = 1024
-MAX_NEW_TOKENS = 1536
+# Compatibility aliases for callers that imported the original module constants.
+MODEL_ID = DEFAULT_TYPHOON_API_CONFIG.model_id
+API_URL = DEFAULT_TYPHOON_API_CONFIG.endpoint
+API_KEY_ENV = DEFAULT_TYPHOON_API_CONFIG.api_key_env
+TOKENIZER_ID = DEFAULT_TYPHOON_API_CONFIG.tokenizer_id
+TOKENIZER_REVISION = DEFAULT_TYPHOON_API_CONFIG.tokenizer_revision
+MAX_INPUT_TOKENS = DEFAULT_TYPHOON_API_CONFIG.max_input_tokens
+DEFAULT_MAX_NEW_TOKENS = DEFAULT_TYPHOON_API_CONFIG.default_max_new_tokens
+MAX_NEW_TOKENS = DEFAULT_TYPHOON_API_CONFIG.max_new_tokens
 ANSWER_PROMPT = (
     'ตอบคำถามเป็นภาษาไทยโดยใช้เฉพาะตัวบทที่ให้มา คืน JSON หนึ่งออบเจ็กต์ '
     'ให้ "answer" เป็นคำตอบสั้นที่ตอบทุกประเด็นพร้อมเงื่อนไขหรือข้อยกเว้นที่เกี่ยวข้อง '
@@ -53,28 +53,40 @@ class TyphoonAPIGenerator:
     model_id = MODEL_ID
     revision = None  # The public API accepts a model name, not a checkpoint revision.
 
-    def __init__(self, client: httpx.Client, tokenizer: Any, max_new_tokens: int):
-        if not 1 <= max_new_tokens <= MAX_NEW_TOKENS:
-            raise ValueError(f"max_new_tokens must be between 1 and {MAX_NEW_TOKENS}")
+    def __init__(
+        self,
+        client: httpx.Client,
+        tokenizer: Any,
+        max_new_tokens: int,
+        config: TyphoonAPIConfig = DEFAULT_TYPHOON_API_CONFIG,
+    ):
+        config.validate_max_new_tokens(max_new_tokens)
         self.client = client
         self.tokenizer = tokenizer
         self.max_new_tokens = max_new_tokens
+        self.config = config
+        self.model_id = config.model_id
         self._next_request_at = 0.0
 
     @classmethod
-    def load(cls, max_new_tokens: int) -> TyphoonAPIGenerator | None:
-        key = os.environ.get(API_KEY_ENV, "").strip()
+    def load(
+        cls,
+        max_new_tokens: int,
+        config: TyphoonAPIConfig = DEFAULT_TYPHOON_API_CONFIG,
+    ) -> TyphoonAPIGenerator | None:
+        key = os.environ.get(config.api_key_env, "").strip()
         if not key:
             return None
+        config.validate_max_new_tokens(max_new_tokens)
 
         from transformers import AutoTokenizer
 
-        tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_ID, revision=TOKENIZER_REVISION)
+        tokenizer = AutoTokenizer.from_pretrained(config.tokenizer_id, revision=config.tokenizer_revision)
         client = httpx.Client(
             headers={"Authorization": f"Bearer {key}"},
-            timeout=httpx.Timeout(35.0, connect=5.0),
+            timeout=httpx.Timeout(config.request_timeout_seconds, connect=config.connect_timeout_seconds),
         )
-        return cls(client, tokenizer, max_new_tokens)
+        return cls(client, tokenizer, max_new_tokens, config)
 
     def close(self) -> None:
         self.client.close()
@@ -85,13 +97,13 @@ class TyphoonAPIGenerator:
 
     def _pack(self, question, ids, corpus, system, footer=""):
         messages = _prompt_messages(question, [], system, footer)
-        if self._token_count(messages) > MAX_INPUT_TOKENS:
+        if self._token_count(messages) > self.config.max_input_tokens:
             raise TyphoonAPIError("คำถามและคำสั่งยาวเกินงบ token ของ Typhoon API")
         blocks, included, omitted = [], [], []
         for sid in ids:
             block = f"[{sid}] {corpus[sid]['section_content']}"
             candidate = _prompt_messages(question, [*blocks, block], system, footer)
-            if self._token_count(candidate) <= MAX_INPUT_TOKENS:
+            if self._token_count(candidate) <= self.config.max_input_tokens:
                 blocks.append(block)
                 included.append(sid)
                 messages = candidate
@@ -105,11 +117,11 @@ class TyphoonAPIGenerator:
         delay = self._next_request_at - perf_counter()
         if delay > 0:
             sleep(delay)
-        self._next_request_at = perf_counter() + 0.32
+        self._next_request_at = perf_counter() + self.config.min_request_interval_seconds
         try:
-            response = self.client.post(API_URL, json={
+            response = self.client.post(self.config.endpoint, json={
                 "model": self.model_id, "messages": messages, "max_tokens": max_tokens,
-                "temperature": 0, "stream": False,
+                "temperature": self.config.temperature, "stream": False,
             })
         except httpx.TimeoutException:
             raise TyphoonAPIError("Typhoon API ตอบกลับเกินเวลาที่กำหนด ลองใหม่อีกครั้ง") from None
@@ -117,7 +129,7 @@ class TyphoonAPIGenerator:
             raise TyphoonAPIError("เชื่อมต่อ Typhoon API ไม่สำเร็จ ลองใหม่อีกครั้ง") from None
 
         if response.status_code in {401, 403}:
-            raise TyphoonAPIError("Typhoon API ไม่อนุญาตคำขอ โปรดตรวจ TYPHOON_API_KEY")
+            raise TyphoonAPIError(f"Typhoon API ไม่อนุญาตคำขอ โปรดตรวจ {self.config.api_key_env}")
         if response.status_code == 429:
             raise TyphoonAPIError("ถึงโควตาของ Typhoon API แล้ว โปรดลองอีกครั้งในภายหลัง")
         if response.is_error:
@@ -143,7 +155,7 @@ class TyphoonAPIGenerator:
             question, retrieved_ids, corpus, SELECTION_PROMPT, "\n\nรหัสตัวบทที่ตอบคำถาม:",
         )
         started = perf_counter()
-        selection = self._complete(messages, 128) if candidate_ids else None
+        selection = self._complete(messages, self.config.selection_max_tokens) if candidate_ids else None
         if cancelled.is_set():
             return
         selection_text = selection.text if selection else None
@@ -179,8 +191,8 @@ class TyphoonAPIGenerator:
 
         started = perf_counter()
         completion = self._complete(messages, self.max_new_tokens)
-        if not cancelled.is_set() and completion.finish_reason == "length" and self.max_new_tokens < MAX_NEW_TOKENS:
-            completion = self._complete(messages, MAX_NEW_TOKENS)
+        if not cancelled.is_set() and completion.finish_reason == "length" and self.max_new_tokens < self.config.max_new_tokens:
+            completion = self._complete(messages, self.config.max_new_tokens)
         if cancelled.is_set():
             return
         if completion.finish_reason == "length":
@@ -195,7 +207,7 @@ class TyphoonAPIGenerator:
                 f"\n\nคำตอบที่เสนอ: {body}\nเลขหลักฐานที่รองรับ:",
             )
             if shown and not cancelled.is_set():
-                recovered = self._complete(repair, 64)
+                recovered = self._complete(repair, self.config.citation_repair_max_tokens)
                 if recovered.finish_reason != "length" and _NUMBER_LIST_RE.fullmatch(recovered.text):
                     draft, invalid_number = resolve_draft(f"{body} {recovered.text}", {n: allowed[n] for n in shown})
         if cancelled.is_set():
@@ -215,9 +227,9 @@ class TyphoonAPIGenerator:
             "ตอบ YES เมื่อผ่านครบทุกข้อ มิฉะนั้นตอบ NO ตอบเพียงคำเดียว",
             f"\n\nคำตอบที่ต้องตรวจ:\n{answer}",
         )
-        if self._token_count(messages) > MAX_INPUT_TOKENS:
+        if self._token_count(messages) > self.config.max_input_tokens:
             return False
-        completion = self._complete(messages, 32)
+        completion = self._complete(messages, self.config.verification_max_tokens)
         return completion.finish_reason != "length" and completion.text == "YES"
 
     def find_excerpt(self, question, candidate_ids, corpus, cancelled: Event):
@@ -226,7 +238,7 @@ class TyphoonAPIGenerator:
         messages, included, _ = self._pack(question, candidate_ids, corpus, EXCERPT_PROMPT)
         if not included or cancelled.is_set():
             return None
-        completion = self._complete(messages, 320)
+        completion = self._complete(messages, self.config.excerpt_max_tokens)
         if cancelled.is_set() or completion.finish_reason == "length":
             return None
         return grounded_excerpt(completion.text, included, corpus)

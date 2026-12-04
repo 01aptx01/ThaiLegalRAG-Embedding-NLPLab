@@ -24,7 +24,7 @@ from scipy.sparse import load_npz, save_npz
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 from sklearn.preprocessing import normalize
 
-from .config import RunConfig
+from .config import DEFAULT_RETRIEVAL_CONFIG, DEFAULT_WEB_CONFIG, RunConfig
 from .device import resolve_device
 from .data import DATASETS, search_text
 from .retrieval import METHODS, _tokenize, _word2vec_average, rank_exact
@@ -62,8 +62,8 @@ def _load_corpus(revision: str | None) -> tuple[dict[str, dict[str, Any]], str]:
 
 
 def build_index(output_dir: Path, *, corpus_revision: str | None = None,
-                bge_revision: str | None = None, device: str = "auto",
-                batch_size: int = 8, include_dense: bool = True) -> Path:
+                bge_revision: str | None = None, device: str = DEFAULT_WEB_CONFIG.device,
+                batch_size: int = DEFAULT_WEB_CONFIG.batch_size, include_dense: bool = True) -> Path:
     """Build all (or sparse/Word2Vec only) rankers atomically at output_dir."""
     output_dir = Path(output_dir).expanduser().absolute()
     if batch_size < 1:
@@ -134,7 +134,7 @@ def build_index(output_dir: Path, *, corpus_revision: str | None = None,
 
 class InferenceIndex:
     """Loaded corpus and warm representations for arbitrary question search."""
-    def __init__(self, directory: Path, device: str = "auto"):
+    def __init__(self, directory: Path, device: str = DEFAULT_WEB_CONFIG.device):
         self.directory = Path(directory)
         self.device = _device(device)
         # Initialize PyThaiNLP/newmm lazily here so its one-time import/setup
@@ -177,10 +177,12 @@ class InferenceIndex:
                 raise ValueError("BGE query dtype differs from the index embedding dtype")
 
     @classmethod
-    def load(cls, index_dir: Path, device: str = "auto") -> "InferenceIndex":
+    def load(cls, index_dir: Path, device: str = DEFAULT_WEB_CONFIG.device) -> "InferenceIndex":
         return cls(index_dir, device=device)
 
-    def search(self, question: str, method: str, limit: int = 10) -> list[str]:
+    def search(
+        self, question: str, method: str, limit: int = DEFAULT_RETRIEVAL_CONFIG.rank_k,
+    ) -> list[str]:
         if method not in self.methods:
             raise ValueError(f"unknown or unavailable method {method!r}; choose one of {list(self.methods)}")
         if limit < 0:

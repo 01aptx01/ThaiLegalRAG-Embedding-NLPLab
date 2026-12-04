@@ -7,6 +7,7 @@ import csv
 import json
 import logging
 from contextlib import asynccontextmanager, closing
+from dataclasses import replace
 from pathlib import Path
 from threading import BoundedSemaphore, Event
 from time import perf_counter
@@ -17,7 +18,16 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from .config import RunConfig
+from .device import DEVICES
+from .config import (
+    DEFAULT_RETRIEVAL_CONFIG,
+    DEFAULT_TYPHOON_API_CONFIG,
+    DEFAULT_WEB_CONFIG,
+    RetrievalConfig,
+    RunConfig,
+    TyphoonAPIConfig,
+    WebConfig,
+)
 from .generation import ABSTAIN_TEXT
 from .inference_generation import assess_answer, citation_audit, grounded_excerpt
 from .typhoon_api import API_KEY_ENV, DEFAULT_MAX_NEW_TOKENS, MAX_NEW_TOKENS, TyphoonAPIError, TyphoonAPIGenerator
@@ -84,13 +94,13 @@ class InferenceRequest(BaseModel):
         return value
 
 
-def _event_stream(index, generator, query, cancelled):
+def _event_stream(index, generator, query, cancelled, retrieval: RetrievalConfig = DEFAULT_RETRIEVAL_CONFIG):
     for method in query.methods:
         if cancelled.is_set():
             return
         try:
             started = perf_counter()
-            ranked = index.search(query.question, method, limit=RunConfig.rank_k)
+            ranked = index.search(query.question, method, limit=retrieval.rank_k)
             retrieval_ms = (perf_counter() - started) * 1000
             evidence = []
             for statute_id in ranked:
@@ -112,7 +122,7 @@ def _event_stream(index, generator, query, cancelled):
                     "input_tokens": None, "output_tokens": None, "generation_ms": None, "ttft_ms": None,
                 }
                 continue
-            with closing(generator.events(query.question, ranked[:RunConfig.top_k], index.corpus, cancelled)) as events:
+            with closing(generator.events(query.question, ranked[:retrieval.top_k], index.corpus, cancelled)) as events:
                 for event in events:
                     if event.get("type") == "result":
                         result = _structured_result(query.question, event, index.corpus)
@@ -192,32 +202,44 @@ def create_app(
     index_dir: Path | None = None,
     evaluation_dir: Path | None = None,
     frontend_dir: Path | None = None,
-    device: str = "auto",
+    device: str | None = None,
     generator_revision: str | None = None,
     retrieval_only: bool = False,
     max_new_tokens: int | None = None,
+    web_config: WebConfig | None = None,
+    typhoon_config: TyphoonAPIConfig = DEFAULT_TYPHOON_API_CONFIG,
 ) -> FastAPI:
+    runtime_config = web_config if web_config is not None else DEFAULT_WEB_CONFIG
+    configured_index_dir = (
+        index_dir if index_dir is not None else web_config.index_dir if web_config is not None else None
+    )
+    configured_frontend_dir = (
+        frontend_dir if frontend_dir is not None else web_config.frontend_dir if web_config is not None else None
+    )
+    runtime_device = device if device is not None else runtime_config.device
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        if index is None and index_dir is not None:
+        if index is None and configured_index_dir is not None:
             from .inference_index import InferenceIndex
 
-            app.state.index = InferenceIndex.load(index_dir, device=device)
+            app.state.index = InferenceIndex.load(configured_index_dir, device=runtime_device)
         cloud_generator = None
-        if app.state.index is not None and generator is None and index_dir is not None and not retrieval_only:
+        if app.state.index is not None and generator is None and configured_index_dir is not None and not retrieval_only:
             if generator_revision is None:
                 cloud_generator = TyphoonAPIGenerator.load(
-                    max_new_tokens if max_new_tokens is not None else DEFAULT_MAX_NEW_TOKENS,
+                    max_new_tokens if max_new_tokens is not None else typhoon_config.default_max_new_tokens,
+                    config=typhoon_config,
                 )
                 app.state.generator = cloud_generator
                 if cloud_generator is None:
-                    app.state.generator_hint = f"ตั้ง {API_KEY_ENV} ที่ backend แล้วเริ่มเซิร์ฟเวอร์ใหม่"
-                    logger.warning("%s is missing; the workspace can search without generating", API_KEY_ENV)
+                    app.state.generator_hint = f"ตั้ง {typhoon_config.api_key_env} ที่ backend แล้วเริ่มเซิร์ฟเวอร์ใหม่"
+                    logger.warning("%s is missing; the workspace can search without generating", typhoon_config.api_key_env)
             else:
                 from .inference_generation import LiveGenerator
 
                 app.state.generator = LiveGenerator.load(
-                    device=device, revision=generator_revision,
+                    device=runtime_device, revision=generator_revision,
                     max_new_tokens=max_new_tokens if max_new_tokens is not None else RunConfig.max_new_tokens,
                 )
         try:
@@ -247,6 +269,8 @@ def create_app(
             "generator_hint": request.app.state.generator_hint,
             "corpus_size": len(live_index.corpus) if live_index is not None else 0,
             "corpus_revision": live_index.corpus_revision if live_index is not None else None,
+            "top_k": runtime_config.retrieval.top_k,
+            "rank_k": runtime_config.retrieval.rank_k,
         }
 
     @app.get("/api/evaluate")
@@ -277,7 +301,9 @@ def create_app(
                 yield '{"type":"done"}\n'
                 return
             try:
-                with closing(_event_stream(live_index, live_generator, query, cancelled)) as events:
+                with closing(_event_stream(
+                    live_index, live_generator, query, cancelled, runtime_config.retrieval,
+                )) as events:
                     for event in events:
                         yield json.dumps(event, ensure_ascii=False) + "\n"
             finally:
@@ -318,13 +344,13 @@ def create_app(
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
 
-    if frontend_dir is not None:
-        assets = frontend_dir / "assets"
+    if configured_frontend_dir is not None:
+        assets = configured_frontend_dir / "assets"
         app.mount("/assets", StaticFiles(directory=assets), name="assets")
 
         @app.get("/", include_in_schema=False)
         def workspace():
-            return FileResponse(frontend_dir / "index.html", headers={"Cache-Control": "no-cache"})
+            return FileResponse(configured_frontend_dir / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app
 
@@ -332,40 +358,65 @@ def create_app(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="thai-legal-rag-web")
     commands = parser.add_subparsers(dest="command", required=True)
+    web_defaults = DEFAULT_WEB_CONFIG
+    typhoon_defaults = DEFAULT_TYPHOON_API_CONFIG
     build = commands.add_parser("build-index", help="prepare the corpus and search index once")
-    build.add_argument("--output", type=Path, default=Path("inference_index"))
+    build.add_argument("--output", type=Path, default=web_defaults.index_dir)
     build.add_argument("--corpus-revision")
     build.add_argument("--bge-revision")
-    build.add_argument("--batch-size", type=int, default=8)
+    build.add_argument("--batch-size", type=int, default=web_defaults.batch_size)
     build.add_argument("--no-dense", action="store_true", help="build R1–R3 without BGE-M3")
     serve = commands.add_parser("serve", help="start the API and serve the compiled frontend")
-    serve.add_argument("--index", type=Path, default=Path("inference_index"))
-    serve.add_argument("--frontend", type=Path, default=Path("frontend/dist"))
+    serve.add_argument("--index", type=Path, default=web_defaults.index_dir)
+    serve.add_argument("--frontend", type=Path, default=web_defaults.frontend_dir)
     serve.add_argument("--evaluation-run", type=Path)
     serve.add_argument("--generator-revision", help="use the local Hugging Face generator at this revision")
-    serve.add_argument("--max-new-tokens", type=int, help="answer budget (default: 1024 cloud, 256 local)")
+    serve.add_argument(
+        "--max-new-tokens", type=int,
+        help=(f"answer budget (default: {typhoon_defaults.default_max_new_tokens} cloud, "
+              f"{RunConfig.max_new_tokens} local)"),
+    )
     serve.add_argument("--retrieval-only", action="store_true")
-    serve.add_argument("--host", default="127.0.0.1")
-    serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument("--host", default=web_defaults.host)
+    serve.add_argument("--port", type=int, default=web_defaults.port)
     for command in (build, serve):
-        command.add_argument("--device", choices=("auto", "cpu", "cuda", "xpu", "mps"), default="auto")
+        command.add_argument("--device", choices=tuple(DEVICES), default=web_defaults.device)
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 
     if args.command == "build-index":
         from .inference_index import build_index
 
+        try:
+            web_config = replace(
+                web_defaults, index_dir=args.output, device=args.device, batch_size=args.batch_size,
+            )
+        except ValueError as error:
+            parser.error(str(error))
         build_index(
-            args.output, corpus_revision=args.corpus_revision, bge_revision=args.bge_revision,
-            device=args.device, batch_size=args.batch_size, include_dense=not args.no_dense,
+            web_config.index_dir, corpus_revision=args.corpus_revision, bge_revision=args.bge_revision,
+            device=web_config.device, batch_size=web_config.batch_size, include_dense=not args.no_dense,
         )
         return 0
 
     import uvicorn
 
-    max_new_tokens = RunConfig.max_new_tokens if args.generator_revision else MAX_NEW_TOKENS
-    if args.max_new_tokens is not None and not 1 <= args.max_new_tokens <= max_new_tokens:
-        parser.error(f"--max-new-tokens must be between 1 and {max_new_tokens}")
+    max_new_tokens = (
+        RunConfig.max_new_tokens if args.generator_revision else typhoon_defaults.max_new_tokens
+    )
+    if args.max_new_tokens is not None:
+        try:
+            typhoon_defaults.validate_max_new_tokens(args.max_new_tokens, maximum=max_new_tokens)
+        except ValueError as error:
+            parser.error(str(error))
+
+    try:
+        web_config = replace(
+            web_defaults, host=args.host, port=args.port, index_dir=args.index,
+            frontend_dir=args.frontend, device=args.device,
+        )
+    except ValueError as error:
+        parser.error(str(error))
 
     if not (args.frontend / "index.html").is_file():
         parser.error(f"Frontend build missing at {args.frontend}. Run npm ci and npm run build in frontend/.")
@@ -373,10 +424,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"Index missing at {args.index}. Run thai-legal-rag-web build-index first.")
     uvicorn.run(
         create_app(
-            index_dir=args.index, frontend_dir=args.frontend, evaluation_dir=args.evaluation_run,
-            device=args.device, generator_revision=args.generator_revision,
+            evaluation_dir=args.evaluation_run, generator_revision=args.generator_revision,
             retrieval_only=args.retrieval_only, max_new_tokens=args.max_new_tokens,
+            web_config=web_config, typhoon_config=typhoon_defaults,
         ),
-        host=args.host, port=args.port, access_log=False,
+        host=web_config.host, port=web_config.port, access_log=False,
     )
     return 0

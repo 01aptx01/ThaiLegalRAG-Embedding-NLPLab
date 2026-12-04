@@ -3,6 +3,7 @@
 import json
 import os
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -12,6 +13,7 @@ try:
 except ImportError:
     TestClient = None
 else:
+    from thai_legal_rag.config import DEFAULT_TYPHOON_API_CONFIG
     from thai_legal_rag import typhoon_api
     from thai_legal_rag.web import create_app
 
@@ -44,6 +46,31 @@ def completion(content, reason="stop"):
 
 @unittest.skipIf(TestClient is None, "web dependencies are not installed")
 class TyphoonAPIWebTests(unittest.TestCase):
+    def test_custom_api_config_drives_request_endpoint_model_phase_cap_and_temperature(self):
+        seen = []
+        config = replace(
+            DEFAULT_TYPHOON_API_CONFIG,
+            model_id="fixture-model",
+            endpoint="https://fixture.invalid/chat/completions",
+            selection_max_tokens=17,
+            temperature=0.4,
+            min_request_interval_seconds=0,
+        )
+
+        def respond(request):
+            seen.append(request)
+            return completion("[]")
+
+        with httpx.Client(transport=httpx.MockTransport(respond)) as api:
+            generator = typhoon_api.TyphoonAPIGenerator(api, Tokenizer(), 1024, config)
+            generator._complete([{"role": "user", "content": "fixture"}], config.selection_max_tokens)
+
+        self.assertEqual(str(seen[0].url), config.endpoint)
+        body = json.loads(seen[0].content)
+        self.assertEqual(body["model"], config.model_id)
+        self.assertEqual(body["max_tokens"], config.selection_max_tokens)
+        self.assertEqual(body["temperature"], config.temperature)
+
     def test_comparison_uses_each_methods_top_five_and_retries_a_truncated_answer(self):
         requests = []
         index = Index()

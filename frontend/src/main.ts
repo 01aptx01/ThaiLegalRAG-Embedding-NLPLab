@@ -48,6 +48,7 @@ let status = {
     methods: [] as Method[],
     generator: null as string | null,
     generator_hint: null as string | null,
+    top_k: 5, // Fallback for older running backends without top_k in /api/status.
     corpus_size: 0,
     corpus_revision: null as string | null,
   },
@@ -103,12 +104,12 @@ function compare() {
     )
     .join(
       "",
-    )}</div><section class="card tablecard"><h2>สรุปหลักฐานและเวลา</h2><div class="table-wrap"><table><thead><tr><th>Retriever</th><th>Top-5</th><th>เข้า prompt</th><th>ถูกตัด</th><th>ค้นคืน</th><th>สร้างคำตอบ</th></tr></thead><tbody>${[
+    )}</div><section class="card tablecard"><h2>สรุปหลักฐานและเวลา</h2><div class="table-wrap"><table><thead><tr><th>Retriever</th><th>Top-${status.top_k}</th><th>เข้า prompt</th><th>ถูกตัด</th><th>ค้นคืน</th><th>สร้างคำตอบ</th></tr></thead><tbody>${[
     1, 2, 3, 4,
   ]
     .map((n) => {
       const r = current.find((x) => x.method === `r${n}`);
-      return `<tr><td>R${n}</td><td>${r ? esc(r.retrieved_ids.slice(0, 5).join(", ") || "—") : "—"}</td><td>${r ? esc(r.prompt_ids.join(", ") || "—") : "—"}</td><td>${r ? esc(r.omitted_ids.join(", ") || "—") : "—"}</td><td>${r?.retrieval_ms != null ? `${r.retrieval_ms.toFixed(0)} ms` : "—"}</td><td>${r?.generation_ms != null ? `${r.generation_ms.toFixed(0)} ms` : "—"}</td></tr>`;
+      return `<tr><td>R${n}</td><td>${r ? esc(r.retrieved_ids.slice(0, status.top_k).join(", ") || "—") : "—"}</td><td>${r ? esc(r.prompt_ids.join(", ") || "—") : "—"}</td><td>${r ? esc(r.omitted_ids.join(", ") || "—") : "—"}</td><td>${r?.retrieval_ms != null ? `${r.retrieval_ms.toFixed(0)} ms` : "—"}</td><td>${r?.generation_ms != null ? `${r.generation_ms.toFixed(0)} ms` : "—"}</td></tr>`;
     })
     .join(
       "",
@@ -526,6 +527,7 @@ fetch("/api/status")
       methods: Array.isArray(s.methods) ? s.methods : [],
       generator: s.generator ?? null,
       generator_hint: s.generator_hint ?? null,
+      top_k: Number.isInteger(s.top_k) && s.top_k > 0 ? s.top_k : status.top_k,
       corpus_size: Number(s.corpus_size) || 0,
       corpus_revision: s.corpus_revision ?? null,
     };
