@@ -154,11 +154,11 @@ cd frontend
 npm ci
 npm run build
 cd ..
-thai-legal-rag-web build-index --device cpu
-thai-legal-rag-web serve --device cpu --evaluation-run docs/evaluation-results/pilot-20261201
+thai-legal-rag-web build-index --output inference_index/full --device cpu
+thai-legal-rag-web serve --index inference_index/full --device cpu --evaluation-run docs/screenshots/evaluation
 ```
 
-เปิด [http://127.0.0.1:8000](http://127.0.0.1:8000) ดัชนีที่สร้างแล้วใช้ซ้ำได้ ครั้งถัดไปเริ่มที่คำสั่ง `serve` ได้เลย หากต้องการโหมดค้นหลักฐานอย่างเดียวหรือใช้ PowerShell ดู [คู่มือเริ่มใช้งาน](docs/getting-started.md)
+เปิด [http://127.0.0.1:8000](http://127.0.0.1:8000) ดัชนีที่สร้างแล้วใช้ซ้ำได้ ครั้งถัดไปเริ่มที่คำสั่ง `serve` ได้เลย ผล Evaluate ที่แถมมาเป็น pilot สำหรับ R1–R3 ตาม manifest ของชุดนั้น หากต้องการโหมดค้นหลักฐานอย่างเดียวหรือใช้ PowerShell ดู [คู่มือเริ่มใช้งาน](docs/getting-started.md)
 
 ## วิธีใช้งาน
 
