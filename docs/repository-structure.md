@@ -10,7 +10,7 @@
 | --- | --- |
 | [`src/`](../src/) | เก็บแพ็กเกจ Python ที่ติดตั้งได้จากรากโปรเจกต์ โดยโค้ดอยู่ใน [`src/thai_legal_rag/`](../src/thai_legal_rag/) ทั้งคำสั่งทดลองและเซิร์ฟเวอร์ inference |
 | [`frontend/`](../frontend/) | เก็บหน้าเว็บ TypeScript และการตั้งค่า Vite โค้ดที่ผู้ใช้โต้ตอบอยู่ใน [`frontend/src/`](../frontend/src/) |
-| [`notebooks/`](../notebooks/) | เก็บ Notebook สำหรับนำเสนอ โดยบางเซลล์อ้างถึงไฟล์ผลเก่าที่ไม่มีใน repository ปัจจุบัน |
+| [`notebooks/`](../notebooks/) | เก็บ Notebook สำหรับนำเสนอและอ่านผล CCL Test |
 | [`examples/`](../examples/) | เก็บสคริปต์สร้างตัวอย่างอธิบายเส้นทางจากข้อมูลไปถึงคำตอบ |
 | [`tests/`](../tests/) | เก็บชุดทดสอบ Python สำหรับส่วนทดลอง ดัชนี และ API |
 | [`docs/`](./) | เก็บคู่มือ ตัวอย่างผลรัน และภาพหน้าจอสำหรับอ่านประกอบ |
@@ -23,7 +23,7 @@
 | รวมคะแนนจากคนตรวจ | `thai-legal-rag review` รับตำแหน่งโฟลเดอร์ผลรันผ่าน [`cli.py`](../src/thai_legal_rag/cli.py) แล้วให้ [`review.py`](../src/thai_legal_rag/review.py) ตรวจว่าคำถามใดให้คะแนนครบทุกวิธีก่อนสรุปผล |
 | ไล่คำถามจากหน้าเว็บถึงคำตอบ | [`main.ts`](../frontend/src/main.ts) ส่งคำถามไปที่ `POST /api/infer` ใน [`web.py`](../src/thai_legal_rag/web.py) เซิร์ฟเวอร์ค้นตัวบทผ่าน [`inference_index.py`](../src/thai_legal_rag/inference_index.py) แล้วส่งตัวบทไปที่ [`inference_generation.py`](../src/thai_legal_rag/inference_generation.py) เมื่อเปิดการสร้างคำตอบ |
 | ตามว่าคะแนนในหน้า Evaluate มาจากไหน | [`retrieval.py`](../src/thai_legal_rag/retrieval.py) เขียน `retrieval_summary.csv` ตอนรันการทดลอง และ [`web.py`](../src/thai_legal_rag/web.py) อ่านไฟล์จากตำแหน่ง `--evaluation-run` ให้หน้าเว็บทาง `GET /api/evaluate` |
-| ตรวจผลการทดลอง | เปิด [ผล pilot รายข้อ](evaluation-results/pilot-100-reused-index/retrieval_rows.jsonl) และ [manifest](evaluation-results/pilot-100-reused-index/manifest.json) |
+| ตรวจผลการทดลอง | เปิด [ผล Test รายข้อ](evaluation-results/test-20261205/retrieval_rows.jsonl) และ [manifest](evaluation-results/test-20261205/manifest.json) |
 
 ## ส่วนประกอบของระบบ
 

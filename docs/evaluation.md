@@ -6,9 +6,7 @@
 
 ## ผลที่เก็บใน repository
 
-[ผล pilot 100 ข้อ](evaluation-results/pilot-100-reused-index/) ใช้ seed 42 กับคลัง 5,127 มาตรา เปรียบเทียบ R1–R4 บน MPS โดยใช้ดัชนีที่สร้างไว้แล้ว เวลาค้นเป็นการเข้ารหัสและจัดอันดับแบบ batch เฉลี่ยต่อคำถาม ไม่รวมเวลาสร้างดัชนี และรอบนี้ไม่ได้ประเมินการสร้างคำตอบ ดู [ตารางคะแนน](evaluation-results/pilot-100-reused-index/retrieval_summary.csv), [ผลรายข้อ](evaluation-results/pilot-100-reused-index/retrieval_rows.jsonl) และ [manifest](evaluation-results/pilot-100-reused-index/manifest.json)
-
-[ผลเก่าสำหรับภาพหน้าจอ](evaluation-results/pilot-40-sparse-cpu/) เป็น pilot 40 ข้อ R1–R3 บน CPU เก็บไว้เพื่ออ้างอิงที่มา เป็นคนละขอบเขตกับรอบ 100 ข้อ ไม่ควรนำเวลาไปเปรียบเทียบโดยตรง
+[ผล CCL Test 3,729 ข้อ](evaluation-results/test-20261205/) ใช้คลัง 5,127 มาตรา เปรียบเทียบ R1–R4 บน CPU ชุดเดียวกัน และใช้ดัชนีเว็บที่สร้างไว้แล้ว รอบนี้ใช้เวลา 81 วินาทีรวมโหลดข้อมูลและคำนวณคะแนน โดยวัดการค้นคืนเท่านั้น ดู [ตารางคะแนน](evaluation-results/test-20261205/retrieval_summary.csv), [ผลรายข้อ](evaluation-results/test-20261205/retrieval_rows.jsonl) และ [manifest](evaluation-results/test-20261205/manifest.json)
 
 ## เลือกรอบที่จะรัน
 
@@ -16,6 +14,7 @@
 | --- | --- |
 | `thai-legal-rag run --mode pilot --retrieval-only` | เลือกคำถาม pilot ที่จับคู่มาตราได้ครบสูงสุด 40 ข้อ วัดการค้นทั้งสี่วิธี |
 | `thai-legal-rag run --mode pilot` | ค้นเหมือนแถวบนและเลือกคำถามที่มีคำตอบอ้างอิงมาสร้างคำตอบสูงสุด 4 ข้อ |
+| `thai-legal-rag run --mode test --retrieval-only` | ค้นทุกข้อใน CCL Test ที่จับคู่ได้ครบ วัดการค้นทั้งสี่วิธี |
 | `thai-legal-rag run --mode test` | ค้นทุกข้อใน CCL test ที่จับคู่ได้ครบ และสร้างคำตอบจากชุดย่อยสูงสุด 200 ข้อ |
 
 คำถามชุดย่อยที่ใช้สร้างคำตอบเลือกจากข้อที่มีคำตอบอ้างอิง โปรแกรมใช้ seed สลับลำดับก่อนจัดกลุ่มตามชื่อกฎหมาย แล้วเลือกตำแหน่งที่กระจายตลอดรายการ วิธีค้นทุกแบบใช้คำถามชุดเดียวกัน รหัสข้อที่ใช้จริงอยู่ใน `question_ids` และ `generation_question_ids` ของ manifest
@@ -63,7 +62,7 @@
 
 ## ตัวอย่างอ่านคะแนนจากผลจริง
 
-ข้อ `pilot-04144` มีมาตราอ้างอิง `S00755` อยู่ที่อันดับ 6 ของ R1 จึงได้ Recall@5 และ Hit@5 เป็น 0 แต่ RR@10 เป็น 1/6 ดู [ผลรายข้อ](evaluation-results/pilot-100-reused-index/retrieval_rows.jsonl) และเฉลี่ย RR@10 ของทุกข้อเพื่อได้ MRR@10
+เปิด [ผลรายข้อของ CCL Test](evaluation-results/test-20261205/retrieval_rows.jsonl) เพื่อตรวจ `gold_ids` และ `retrieved_ids` ของแต่ละวิธี ค่า MRR@10 คือค่าเฉลี่ย RR@10 ของทุกข้อ
 
 ## ให้คนตรวจคำตอบ
 

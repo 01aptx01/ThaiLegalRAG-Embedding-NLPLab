@@ -2,7 +2,7 @@
   <h1>Thai Legal RAG</h1>
   <p>ค้นมาตรากฎหมายไทย เปรียบเทียบวิธีค้น 4 แบบ และตรวจหลักฐานที่ใช้สร้างคำตอบ</p>
   <p><a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a> <a href="pyproject.toml"><img alt="Python 3.10 ขึ้นไป" src="https://img.shields.io/badge/Python-3.10%2B-3776AB"></a></p>
-  <p><a href="#เริ่มใช้งาน">เริ่มใช้งาน</a> · <a href="#ผล-pilot-ที่เก็บใน-repository">ผล pilot</a> · <a href="docs/README.md">คู่มือ</a> · <a href="docs/inference-web.md">เว็บและ API</a></p>
+  <p><a href="#เริ่มใช้งาน">เริ่มใช้งาน</a> · <a href="#ผล-test-ที่เก็บใน-repository">ผล Test</a> · <a href="docs/README.md">คู่มือ</a> · <a href="docs/inference-web.md">เว็บและ API</a></p>
 </div>
 
 ## เกี่ยวกับโปรเจกต์
@@ -20,9 +20,9 @@ R1–R3 ใช้ตัวตัดคำภาษาไทย `newmm` และ
 
 ## หน้าจอ
 
-![หน้า Evaluate แสดงคะแนน retrieval จาก pilot 100 คำถาม](docs/screenshots/evaluate-current.jpg)
+![หน้า Evaluate แสดงคะแนน retrieval จาก CCL Test 3,729 คำถาม](docs/screenshots/evaluate-current.jpg)
 
-ภาพจากหน้า Evaluate ของแอปที่รันจริง โดยโหลด [ผล pilot 100 คำถาม](docs/evaluation-results/pilot-100-reused-index/) ผ่าน `--evaluation-run` ภาพจับขณะเปิดเซิร์ฟเวอร์โหมดค้นอย่างเดียวด้วยดัชนี R1–R3 ส่วนกราฟแสดงผลทดลอง R1–R4 ที่บันทึกไว้ ดู [รายละเอียดภาพ](docs/screenshots/README.md)
+ภาพจากหน้า Evaluate ของแอปที่รันจริง โดยโหลด [ผล CCL Test 3,729 คำถาม](docs/evaluation-results/test-20261205/) ผ่าน `--evaluation-run` ภาพจับขณะเปิดเซิร์ฟเวอร์โหมดค้นอย่างเดียวด้วยดัชนี R1–R3 ส่วนกราฟแสดงผลทดลอง R1–R4 ที่บันทึกไว้ ดู [รายละเอียดภาพ](docs/screenshots/README.md)
 
 - **Playground** — ถามคำถาม เลือก Retriever และดูตัวบทที่ค้นได้ รวมถึงคำตอบเมื่อเปิด Generator
 - **Compare** — เปรียบเทียบผลค้นและเวลาจากหลายวิธีสำหรับคำถามเดียวกัน เลือกปิดการสร้างคำตอบได้
@@ -33,7 +33,7 @@ R1–R3 ใช้ตัวตัดคำภาษาไทย `newmm` และ
 
 ## ข้อจำกัดของคลังกฎหมาย
 
-หน้าเว็บค้นจาก `VISAI-AI/nitibench-statute` ชุด `ccl` ดัชนีที่ใช้ทดลองมี **5,127 รายการจากชื่อกฎหมาย 36 ชื่อ** เน้นแพ่งและพาณิชย์ ภาษี ตลาดทุน และธุรกิจสถาบันการเงิน ผล pilot และ test จึงสะท้อนประสิทธิภาพบนคลังและชุดคำถามที่ใช้ทดลอง [ข้อมูลและการจับคู่มาตรา](docs/data.md)
+หน้าเว็บค้นจาก `VISAI-AI/nitibench-statute` ชุด `ccl` ดัชนีที่ใช้ทดลองมี **5,127 รายการจากชื่อกฎหมาย 36 ชื่อ** เน้นแพ่งและพาณิชย์ ภาษี ตลาดทุน และธุรกิจสถาบันการเงิน ผล Test จึงสะท้อนประสิทธิภาพบนคลังและชุดคำถามที่ใช้ทดลอง [ข้อมูลและการจับคู่มาตรา](docs/data.md)
 
 - **ความครอบคลุม** ตัวอย่างกฎหมายที่ยังไม่มีในดัชนี ได้แก่ รัฐธรรมนูญ ประมวลกฎหมายอาญา ประมวลกฎหมายวิธีพิจารณาความแพ่งและอาญา ประมวลกฎหมายที่ดิน รวมถึงกฎหมายคุ้มครองแรงงาน ประกันสังคม คุ้มครองผู้บริโภค และคุ้มครองข้อมูลส่วนบุคคล ดัชนียังไม่มีเอกสารกฎหมายลำดับรอง เช่น กฎกระทรวงและประกาศ รวมถึงคำพิพากษาและคำวินิจฉัยของศาล
 - **ความเป็นปัจจุบัน** ดัชนีเก็บชื่อกฎหมาย เลขมาตรา และข้อความตัวบท โดยยังไม่มีช่วงวันที่ที่ตัวบทแต่ละฉบับมีผลใช้บังคับ เช่น ป.พ.พ. มาตรา 1448 ในคลังยังใช้คำว่า “ชายและหญิง” และเกณฑ์อายุ 17 ปี ฉบับแก้ไขที่มีผลตั้งแต่ 23 มกราคม 2568 ใช้คำว่า “บุคคลทั้งสองฝ่าย” และเกณฑ์อายุ 18 ปี โดยยังมีข้อยกเว้นที่ศาลอนุญาตได้ การค้นพบเลขมาตราที่ถูกต้องจึงยังอาจให้คำตอบจากตัวบทฉบับเก่า [ฉบับแก้ไขในราชกิจจานุเบกษา](https://ratchakitcha.soc.go.th/documents/36482.pdf#page=4) · [วันมีผลใช้บังคับ](https://thailand.go.th/public/issue-focus-detail/thailand-ready-for-equal-marriage-law-to-take-effect-on-23-january-2025?hl=th)
@@ -46,20 +46,18 @@ R1–R3 ใช้ตัวตัดคำภาษาไทย `newmm` และ
 
 เมื่อเพิ่มตัวบท ควรเก็บลิงก์เอกสารต้นฉบับ วันประกาศ ช่วงวันที่มีผลใช้บังคับ และสถานะการยกเลิก เพื่อให้ระบบเลือกข้อความฉบับที่ตรงกับวันที่ในคำถามได้
 
-## ผล pilot ที่เก็บใน repository
+## ผล Test ที่เก็บใน repository
 
-ผลชุดนี้ใช้คำถาม pilot 100 ข้อ seed 42 กับคลังตัวบท CCL (Corporate and Commercial Law หรือกฎหมายบริษัทและการพาณิชย์) 5,127 มาตรา เปรียบเทียบ R1–R4 บน Apple MPS โดยใช้ดัชนีที่สร้างไว้แล้ว ตัวเลขเวลาเป็นเวลาเฉลี่ยต่อคำถามในการเข้ารหัสและจัดอันดับแบบ batch ไม่รวมเวลาสร้างดัชนี
+ผลชุดนี้ใช้คำถาม NitiBench CCL Test ครบ **3,729 ข้อ** กับคลังตัวบท CCL (Corporate and Commercial Law หรือกฎหมายบริษัทและการพาณิชย์) **5,127 มาตรา** เปรียบเทียบ R1–R4 บน CPU โดยใช้ดัชนีเว็บที่สร้างไว้แล้ว รอบนี้ใช้เวลา **81 วินาที** รวมโหลดข้อมูลและคำนวณคะแนน เวลาค้นในตารางเป็นเวลาเข้ารหัสและจัดอันดับแบบ batch เฉลี่ยต่อคำถาม แยกจากเวลาตัดคำร่วมและสร้างดัชนี
 
 | วิธีค้น | Recall@5 | Hit@5 | nDCG@5 | MRR@10 | เวลาค้น/ข้อ (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| R1 · Binary BoW | 0.426 | 0.520 | 0.357 | 0.396 | 0.483 |
-| R2 · TF-IDF | 0.515 | 0.640 | 0.445 | 0.489 | 0.373 |
-| R3 · Word2Vec | 0.349 | 0.460 | 0.275 | 0.310 | 0.433 |
-| R4 · BGE-M3 | **0.674** | **0.750** | **0.610** | **0.653** | 15.028 |
+| R1 · Binary BoW | 0.655 | 0.655 | 0.563 | 0.542 | 0.295 |
+| R2 · TF-IDF | 0.692 | 0.692 | 0.584 | 0.558 | 0.313 |
+| R3 · Word2Vec | 0.501 | 0.501 | 0.401 | 0.380 | 0.283 |
+| R4 · BGE-M3 | **0.861** | **0.861** | **0.767** | **0.741** | 19.707 |
 
-BGE-M3 ได้คะแนนสูงสุดในชุดนี้ แต่ใช้เวลาค้นเฉลี่ยมากกว่าวิธีอื่น รอบนี้ **ไม่ได้ประเมินการสร้างคำตอบ** และไม่ได้วัดเวลาสร้างดัชนี จึงไม่ควรนำคะแนนนี้ไปสรุปคุณภาพคำตอบของ Generator
-
-ตัวอย่างคำถาม `pilot-04144` มีมาตราอ้างอิง `S00755` โดย R1 จัดมาตรานี้ไว้อันดับ 6 จึงมี Recall@5 เป็น 0 และ reciprocal rank@10 เป็น 1/6 ดู [ผลรายข้อ](docs/evaluation-results/pilot-100-reused-index/retrieval_rows.jsonl), [ตารางคะแนน](docs/evaluation-results/pilot-100-reused-index/retrieval_summary.csv) และ [manifest](docs/evaluation-results/pilot-100-reused-index/manifest.json)
+BGE-M3 ได้คะแนนค้นคืนสูงสุดในทุกตัวชี้วัดที่รายงาน รอบนี้ประเมินการค้นตัวบทเท่านั้น ดู [ผลรายข้อ](docs/evaluation-results/test-20261205/retrieval_rows.jsonl), [ตารางคะแนน](docs/evaluation-results/test-20261205/retrieval_summary.csv) และ [manifest](docs/evaluation-results/test-20261205/manifest.json)
 
 ## เริ่มใช้งาน
 
@@ -72,7 +70,7 @@ python -m pip install -e ".[web]"
 npm --prefix frontend ci
 npm --prefix frontend run build
 thai-legal-rag-web build-index --output inference_index/sparse --no-dense --device cpu
-thai-legal-rag-web serve --index inference_index/sparse --retrieval-only --device cpu --evaluation-run docs/evaluation-results/pilot-100-reused-index
+thai-legal-rag-web serve --index inference_index/sparse --retrieval-only --device cpu --evaluation-run docs/evaluation-results/test-20261205
 ```
 
 เปิด [http://127.0.0.1:8000](http://127.0.0.1:8000) เลือก Retriever แล้วส่งคำถาม ดัชนีนี้มี R1–R3 และใช้ซ้ำได้ ครั้งต่อไปเริ่มจากคำสั่ง `serve` โดยไม่ต้องสร้างดัชนีซ้ำ
@@ -81,7 +79,7 @@ thai-legal-rag-web serve --index inference_index/sparse --retrieval-only --devic
 
 ```bash
 thai-legal-rag-web build-index --output inference_index/full --device auto
-thai-legal-rag-web serve --index inference_index/full --retrieval-only --device auto --evaluation-run docs/evaluation-results/pilot-100-reused-index
+thai-legal-rag-web serve --index inference_index/full --retrieval-only --device auto --evaluation-run docs/evaluation-results/test-20261205
 ```
 
 `--device auto` เลือก accelerator ที่รองรับเมื่อมี หรือใช้ CPU ดัชนีใช้ไฟล์ joblib ที่อาจรันโค้ดขณะโหลด ควรเปิดเฉพาะดัชนีที่เชื่อถือได้
@@ -93,7 +91,7 @@ thai-legal-rag-web serve --index inference_index/full --retrieval-only --device 
 ### รันการทดลอง
 
 ```bash
-thai-legal-rag run --mode pilot --retrieval-only
+thai-legal-rag run --mode test --retrieval-only
 ```
 
 คำสั่งนี้สร้างดัชนีสำหรับการทดลองรวม BGE-M3 และบันทึกผลใน `rag_results/` หากต้องการสร้างคำตอบให้ตั้ง `TYPHOON_API_KEY` และละ `--retrieval-only` ใช้ `thai-legal-rag run --help` ดูจำนวนคำถาม seed อุปกรณ์ และ revision ที่กำหนดได้ ดูวิธีอ่านผลและสรุปคะแนนคนตรวจใน [การทดลองและการประเมินผล](docs/evaluation.md)
@@ -107,7 +105,7 @@ thai-legal-rag run --mode pilot --retrieval-only
 | [`tests/`](tests/) | ชุดทดสอบ Python |
 | [`examples/`](examples/) | สคริปต์ส่งออกตัวอย่างขั้นตอนข้อมูล เวกเตอร์ และผลค้น |
 | [`docs/`](docs/) | คู่มือและผลประเมินที่เก็บใน repository |
-| [`notebooks/`](notebooks/) | Notebook สำหรับนำเสนอ ซึ่งอ้างถึงไฟล์ผลตัวอย่างบางส่วนที่ยังไม่มีใน repository ปัจจุบัน |
+| [`notebooks/`](notebooks/) | Notebook สำหรับนำเสนอและอ่านผล CCL Test |
 
 ดู [โครงสร้างโปรเจกต์](docs/repository-structure.md), [ข้อมูลและการจับคู่มาตรา](docs/data.md) และ [หน้าเว็บและ API](docs/inference-web.md) สำหรับรายละเอียดเพิ่มเติม
 

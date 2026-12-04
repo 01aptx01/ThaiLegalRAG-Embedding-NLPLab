@@ -50,7 +50,7 @@ cd ..
 
 ```bash
 thai-legal-rag-web build-index --output inference_index/sparse --no-dense --device cpu
-thai-legal-rag-web serve --index inference_index/sparse --retrieval-only --device cpu --evaluation-run docs/evaluation-results/pilot-100-reused-index
+thai-legal-rag-web serve --index inference_index/sparse --retrieval-only --device cpu --evaluation-run docs/evaluation-results/test-20261205
 ```
 
 เปิด [http://127.0.0.1:8000](http://127.0.0.1:8000) แล้วลองถามว่า “บุคคลบรรลุนิติภาวะเมื่ออายุเท่าใด” เลือก TF-IDF และกดค้นหลักฐาน จากนั้นเปิดตัวบทในผลค้น โหมดนี้ใช้สามวิธีและปิดการสร้างคำตอบ ดัชนีอยู่ใน `inference_index/sparse` หากจะเปิดใหม่ ให้รันเฉพาะ `serve` จากโฟลเดอร์เดิม
@@ -63,7 +63,7 @@ thai-legal-rag-web serve --index inference_index/sparse --retrieval-only --devic
 read -rs TYPHOON_API_KEY
 export TYPHOON_API_KEY
 thai-legal-rag-web build-index --output inference_index/full --device auto
-thai-legal-rag-web serve --index inference_index/full --device auto --evaluation-run docs/evaluation-results/pilot-100-reused-index
+thai-legal-rag-web serve --index inference_index/full --device auto --evaluation-run docs/evaluation-results/test-20261205
 ```
 
 ใช้ `--device auto` ทั้งตอนสร้างและเปิดดัชนีเพื่อเลือก CUDA, Intel XPU หรือ Apple MPS ที่ใช้ได้ก่อน CPU หรือระบุ `--device mps`, `--device xpu` หรือ `--device cpu` เอง ชนิดตัวเลขตอนสร้างและเปิดดัชนีต้องตรงกัน การสร้างเวกเตอร์ทั้งคลังบน CPU อาจใช้เวลานาน
@@ -81,12 +81,12 @@ thai-legal-rag-web serve --index inference_index/sparse --device cpu
 ถ้าใช้คำสั่งทดลอง ให้ติดตั้งด้วย `python -m pip install -e .` แล้วรันคำสั่งนี้
 
 ```bash
-thai-legal-rag run --mode pilot --retrieval-only
+thai-legal-rag run --mode test --retrieval-only
 ```
 
 หากต้องการสร้างคำตอบด้วย ให้ตั้ง `TYPHOON_API_KEY` แล้วละ `--retrieval-only` ระบบจะใช้ Typhoon API และขั้นตอนเดียวกับเว็บ
 
-คำสั่งทดลองยังสร้างเวกเตอร์ BGE-M3 ให้ครบทั้งคลัง แม้เลือกคำถาม pilot น้อยหรือเปิด `--retrieval-only` ซึ่งข้ามเฉพาะการสร้างคำตอบ ถ้าต้องการลองบน CPU แบบสั้น ให้ใช้เส้นทางเปิดเว็บด้านบน ดูขั้นตอนทดสอบและรูปแบบผลที่ [การทดลองและการประเมินผล](evaluation.md)
+คำสั่งทดลองยังสร้างเวกเตอร์ BGE-M3 ให้ครบทั้งคลัง แม้เปิด `--retrieval-only` ซึ่งข้ามเฉพาะการสร้างคำตอบ ถ้าต้องการลองบน CPU แบบสั้น ให้ใช้เส้นทางเปิดเว็บด้านบน ดูขั้นตอนทดสอบและรูปแบบผลที่ [การทดลองและการประเมินผล](evaluation.md)
 
 ## ปัญหาที่พบบ่อย
 
