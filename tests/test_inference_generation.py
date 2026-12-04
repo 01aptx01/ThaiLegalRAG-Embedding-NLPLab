@@ -12,6 +12,8 @@ from thai_legal_rag.inference_generation import (
     canonicalize_answer,
     citation_audit,
     extract_answer_body,
+    grounded_excerpt,
+    resolve_draft,
 )
 
 
@@ -43,10 +45,23 @@ class FakeTokenizer:
         return FakeTensor(len(text.split()))
 
     def decode(self, tokens, **kwargs):
+        if tokens.tolist() == [1]:
+            return "[S00001]"
         return "ตอบตาม [S00001] และ [S99999]"
 
 
 class InferenceGenerationTests(unittest.TestCase):
+    def test_grounded_excerpt_requires_an_exact_passage_with_an_allowed_source(self):
+        row = {"law_name": "กฎหมาย", "section_num": "1", "section_content": "กฎหมาย มาตรา 1\nใช้สิบห้าปี"}
+        corpus = {"S00001": row}
+        self.assertEqual(
+            grounded_excerpt("[S00001] กฎหมาย มาตรา 1 ใช้สิบห้าปี", ["S00001"], corpus)["text"],
+            row["section_content"],
+        )
+        self.assertIsNone(grounded_excerpt("[S00001] ใช้สิบหกปี", ["S00001"], corpus))
+        self.assertIsNone(grounded_excerpt("[S00001] ใช้สิบห้าปี", [], corpus))
+        self.assertIsNone(grounded_excerpt("[S00001] กฎหมาย มาตรา 1", ["S00001"], corpus))
+
     def setUp(self):
         self.previous = {name: sys.modules.get(name) for name in ("torch", "transformers")}
         torch = types.ModuleType("torch")
@@ -106,6 +121,8 @@ class InferenceGenerationTests(unittest.TestCase):
     def test_streams_deltas_and_preserves_invalid_citation_ids(self):
         class Model:
             def generate(self, input_ids, **kwargs):
+                if "streamer" not in kwargs:
+                    return FakeTensor([1])
                 self.kwargs = kwargs
                 kwargs["streamer"].items.put("ตอบตาม ")
                 kwargs["streamer"].items.put("[S00001] และ [S99999]")
@@ -114,13 +131,18 @@ class InferenceGenerationTests(unittest.TestCase):
 
         model = Model()
         live = LiveGenerator(model, FakeTokenizer(), max_new_tokens=12)
-        corpus = {"S00001": {"section_content": "เนื้อหากฎหมาย"}}
-        events = list(live.events("คำถาม", ["S00001"], corpus, threading.Event()))
+        corpus = {
+            "S00001": {"section_content": "เนื้อหากฎหมาย"},
+            "S99999": {"section_content": "ตัวบทที่ไม่ได้เลือก"},
+        }
+        events = list(live.events("คำถาม", list(corpus), corpus, threading.Event()))
 
         self.assertEqual([event["type"] for event in events], ["delta", "delta", "result"])
         result = events[-1]
         self.assertEqual(result["raw_answer"], "ตอบตาม [S00001] และ [S99999]")
         self.assertEqual(result["prompt_ids"], ["S00001"])
+        self.assertEqual(result["candidate_ids"], ["S00001", "S99999"])
+        self.assertEqual(result["selected_ids"], ["S00001"])
         self.assertEqual(result["cited_ids"], ["S00001", "S99999"])
         self.assertEqual(result["invalid_ids"], ["S99999"])
         self.assertEqual(result["output_tokens"], 4)
@@ -134,18 +156,36 @@ class InferenceGenerationTests(unittest.TestCase):
 
         live = LiveGenerator(Model(), FakeTokenizer())
         events = list(live.events("คำถาม", [], {}, threading.Event()))
-        self.assertEqual(events, [{
-            "type": "result",
-            "raw_answer": None,
-            "prompt_ids": [],
-            "omitted_ids": [],
-            "cited_ids": [],
-            "invalid_ids": [],
-            "input_tokens": 0,
-            "output_tokens": 0,
-            "generation_ms": 0.0,
-            "ttft_ms": 0.0,
-        }])
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0]["answer_issue"], "no_evidence")
+        self.assertEqual(events[0]["prompt_ids"], [])
+        self.assertIsNone(events[0]["raw_answer"])
+
+    def test_abstention_and_invalid_selection_skip_answer_generation(self):
+        class Model:
+            def generate(self, input_ids, **kwargs):
+                if "streamer" in kwargs:
+                    raise AssertionError("generation should not run")
+                return FakeTensor([1])
+
+        class Tokenizer(FakeTokenizer):
+            def decode(self, tokens, **kwargs):
+                return selection
+
+        for selection, issue in [
+            ("หลักฐานไม่เพียงพอ", "no_relevant_evidence"),
+            ("[S00001] [S99999]", "invalid_selection"),
+        ]:
+            with self.subTest(selection=selection):
+                live = LiveGenerator(Model(), Tokenizer())
+                events = list(live.events(
+                    "คำถาม", ["S00001"], {"S00001": {"section_content": "ตัวบท"}},
+                    threading.Event(),
+                ))
+                self.assertEqual(len(events), 1)
+                self.assertEqual(events[0]["answer_issue"], issue)
+                self.assertEqual(events[0]["raw_selection"], selection)
+                self.assertEqual(events[0]["selected_ids"], [])
 
     def test_live_prompt_is_tighter_without_changing_benchmark_prompt(self):
         tokenizer = FakeTokenizer()
@@ -154,6 +194,8 @@ class InferenceGenerationTests(unittest.TestCase):
 
         class Model:
             def generate(self, input_ids, **kwargs):
+                if "streamer" not in kwargs:
+                    return FakeTensor([1])
                 kwargs["streamer"].end()
                 return FakeTensor(input_ids.shape[-1])
 
@@ -163,8 +205,46 @@ class InferenceGenerationTests(unittest.TestCase):
         ))
         self.assertEqual(tokenizer.prompts[-1][0]["content"], LIVE_SYSTEM_PROMPT)
         self.assertIn("ห้ามเดาหรือสร้างรหัส", LIVE_SYSTEM_PROMPT)
-        self.assertTrue(tokenizer.prompts[-1][1]["content"].endswith("คำตอบ:"))
-        self.assertIn("[S00001] ตัวบท", tokenizer.prompts[-1][1]["content"])
+        self.assertTrue(tokenizer.prompts[-1][1]["content"].endswith("JSON:"))
+        self.assertIn("[1] ตัวบท", tokenizer.prompts[-1][1]["content"])
+
+    def test_numbered_draft_only_maps_sources_shown_to_the_model(self):
+        source_ids = {"2": "S00002"}
+        self.assertEqual(
+            resolve_draft('{"answer": "ครบ 15 ปี", "sources": [2]}', source_ids),
+            ("ครบ 15 ปี [S00002]", False),
+        )
+        self.assertEqual(resolve_draft("ครบ 15 ปี\nSources: [2]", source_ids), ("ครบ 15 ปี\n[S00002]", False))
+        self.assertEqual(
+            resolve_draft('[1] ตัวบทอื่น\n{"answer": "ครบ 15 ปี", "sources": [2]}', source_ids),
+            ("ครบ 15 ปี [S00002]", False),
+        )
+        for raw in (
+            '{"answer": "ครบ 15 ปี", "sources": [1, 2]}',
+            '{"answer": "ครบ 15 ปี", "sources": [true]}',
+            '{"answer": "ครบ 15 ปี", "sources": [-2]}',
+            "ครบ 15 ปี [1, 2]",
+        ):
+            with self.subTest(raw=raw):
+                self.assertTrue(resolve_draft(raw, source_ids)[1])
+
+    def test_numbered_source_recovery_preserves_the_original_draft(self):
+        class Tokenizer(FakeTokenizer):
+            def decode(self, tokens, **kwargs):
+                return {1: "[S00001]", 2: "ครบ 15 ปี", 3: "[1]"}[tokens.tolist()[0]]
+
+        class Model:
+            def generate(self, input_ids, **kwargs):
+                if "streamer" in kwargs:
+                    kwargs["streamer"].end()
+                    return FakeTensor([2])
+                return FakeTensor([1 if kwargs["max_new_tokens"] == 64 else 3])
+
+        corpus = {"S00001": {"section_content": "ครบสิบห้าปีบริบูรณ์"}}
+        events = list(LiveGenerator(Model(), Tokenizer()).events("ครบกี่ปี", list(corpus), corpus, threading.Event()))
+        self.assertEqual(events[-1]["raw_answer"], "ครบ 15 ปี")
+        self.assertEqual(events[-1]["draft_answer"], "ครบ 15 ปี [S00001]")
+        self.assertEqual(events[-1]["cited_ids"], ["S00001"])
 
     def test_repeated_cited_answer_is_collapsed_without_adding_citations(self):
         corpus = {"S00001": {"law_name": "กฎหมาย", "section_num": "1", "section_content": "ตัวบท"}}
@@ -262,6 +342,8 @@ class InferenceGenerationTests(unittest.TestCase):
     def test_thai_without_spaces_streams_and_holds_incomplete_byte_fallback(self):
         class ThaiTokenizer(FakeTokenizer):
             def decode(self, tokens, **kwargs):
+                if isinstance(tokens, FakeTensor) and tokens.tolist() == [9]:
+                    return "[S00001]"
                 if tokens == [1]:
                     return "\ufffd"
                 if tokens == [1, 2]:
@@ -270,6 +352,8 @@ class InferenceGenerationTests(unittest.TestCase):
 
         class Model:
             def generate(self, input_ids, **kwargs):
+                if "streamer" not in kwargs:
+                    return FakeTensor([9])
                 streamer = kwargs["streamer"]
                 streamer.put(FakeTensor([9]))  # prompt tokens are skipped
                 streamer.put(FakeTensor([1]))  # incomplete UTF-8 fallback
@@ -291,6 +375,8 @@ class InferenceGenerationTests(unittest.TestCase):
     def test_worker_errors_propagate_to_consumer(self):
         class Model:
             def generate(self, input_ids, **kwargs):
+                if "streamer" not in kwargs:
+                    return FakeTensor([1])
                 raise RuntimeError("model failed")
 
         live = LiveGenerator(Model(), FakeTokenizer())

@@ -6,6 +6,7 @@ inference API remains importable in lightweight environments.
 
 from __future__ import annotations
 
+import json
 import queue
 import re
 import threading
@@ -19,12 +20,76 @@ from .generation import ABSTAIN_TEXT, _CITATION_RE, _make_prompt
 DEFAULT_MODEL_ID = RunConfig.generator_id
 DEFAULT_MAX_INPUT_TOKENS = RunConfig.max_input_tokens
 LIVE_SYSTEM_PROMPT = (
-    "ตอบคำถามเป็นภาษาไทยโดยอาศัยตัวบทที่ให้มาเท่านั้น ตอบสั้นและตรงคำถาม "
-    "ทุกคำตอบต้องคัดลอกรหัสในวงเล็บเหลี่ยมจากตัวบทที่รองรับคำตอบมาต่อท้าย "
-    "ห้ามเดาหรือสร้างรหัสที่ไม่มีในตัวบท ห้ามทวนคำถามหรือคัดลอกตัวบททั้งมาตรา "
-    "ตัวอย่าง: ถ้าตัวบท [S12345] ระบุว่าอายุยี่สิบปี ให้ตอบว่า บรรลุนิติภาวะเมื่ออายุ 20 ปี [S12345] "
-    "หากตัวบทไม่รองรับคำตอบ ให้ตอบเพียง 'หลักฐานไม่เพียงพอ'"
+    'Answer the question in Thai using only the numbered passages. Return a JSON object with '
+    'keys "answer" and "sources". Write one short, direct sentence in "answer" and list only '
+    'the numbers of the passages that directly support it in "sources". '
+    'ห้ามเดาหรือสร้างรหัส และห้ามคัดตัวบททั้งมาตรา '
+    'If no passage supports the answer, return {"answer": "", "sources": []}.'
 )
+SELECTION_PROMPT = (
+    "เลือกเฉพาะตัวบทที่ตอบคำถามโดยตรง "
+    "ตอบเป็นรหัสในวงเล็บเหลี่ยมตามที่ปรากฏในตัวบทเท่านั้น "
+    "เลือกได้หลายรหัสหากต้องใช้ร่วมกัน ถ้าไม่มีตัวบทที่ตอบได้ ให้ตอบว่า หลักฐานไม่เพียงพอ"
+)
+EXCERPT_PROMPT = (
+    "Answer the question using the supplied evidence. First write the citation ID in brackets "
+    "and then give a short answer copied word for word from only that source. "
+    "Do not include the law title or section number. "
+    "If the text does not answer the question, output หลักฐานไม่เพียงพอ."
+)
+SOURCE_PROMPT = (
+    "Check which numbered passages directly support the proposed answer to the question. "
+    "Return only a JSON array of the numbers of the supporting passages. "
+    "If the passages do not support the answer, return an empty array. Do not rewrite the answer."
+)
+
+_NUMBER_LIST_RE = re.compile(r"\[\s*[0-9]+(?:\s*,\s*[0-9]+)*\s*\]")
+_SOURCE_LINE_RE = re.compile(
+    r"^[ \t]*(?:sources?|source_ids|หลักฐาน|อ้างอิง)[ \t]*[:：][ \t]*(?P<numbers>\[[^\n]*\])[ \t]*$",
+    flags=re.IGNORECASE | re.MULTILINE,
+)
+
+
+def resolve_draft(raw: str, source_ids: Mapping[str, str]) -> tuple[str, bool]:
+    """Translate answer-local source numbers, preserving unstructured legacy drafts."""
+    body = raw.strip()
+    if body.startswith("```") and body.endswith("```") and "\n" in body:
+        body = body.split("\n", 1)[1][:-3].strip()
+    try:
+        structured = json.loads(body)
+    except ValueError:
+        structured = None
+        # Typhoon can echo the evidence before returning its final JSON object.
+        start = re.search(r'\{\s*"answer"\s*:', body)
+        if start:
+            try:
+                structured = json.loads(body[start.start():])
+            except ValueError:
+                pass
+
+    if isinstance(structured, dict) and isinstance(structured.get("answer"), str):
+        answer = structured["answer"].strip()
+        if not answer:
+            return ABSTAIN_TEXT, False
+        sources = structured.get("sources", [])
+        if not isinstance(sources, list) or any(
+            type(number) is not int or str(number) not in source_ids for number in sources
+        ):
+            return answer, True
+        body = answer + (" " + json.dumps(sources) if sources else "")
+
+    def replace_numbers(match: re.Match[str]) -> str:
+        nonlocal invalid
+        numbers = re.findall(r"[0-9]+", match.group())
+        if any(number not in source_ids for number in numbers):
+            invalid = True
+            return match.group()
+        return " ".join(f"[{source_ids[number]}]" for number in numbers)
+
+    invalid = False
+    # Models sometimes emit the sources on their own line or as inline [1].
+    body = _SOURCE_LINE_RE.sub(lambda match: match["numbers"], body)
+    return _NUMBER_LIST_RE.sub(replace_numbers, body), invalid
 
 _ANSWER_HEADINGS = {"คำตอบ", "answer"}
 _SCAFFOLD_HEADINGS = {
@@ -139,6 +204,41 @@ def citation_audit(
     return cited_ids, invalid_ids
 
 
+def grounded_excerpt(
+    raw_text: str | None,
+    prompt_ids: Sequence[str],
+    corpus: Mapping[str, Mapping[str, Any]],
+) -> dict[str, str] | None:
+    """Return source text when the entire excerpt matches one cited statute."""
+    if not raw_text:
+        return None
+    cited, invalid = citation_audit(raw_text, prompt_ids, corpus)
+    if not cited or invalid:
+        return None
+    body = _CITATION_RE.sub("", raw_text).strip()
+    body = re.sub(r"^(?:Citation ID|คำตอบ|Answer)\s*[:：]\s*", "", body, flags=re.IGNORECASE)
+    normalized_body = _normalize_echo(body)
+    matches = []
+    for sid in cited:
+        row = corpus[sid]
+        text = str(row["section_content"]).strip()
+        heading = f"{row['law_name']} มาตรา {row['section_num']}"
+        normalized_heading = _normalize_echo(heading)
+        # A full section or paragraph can be shown. A heading alone cannot.
+        candidates = [text, *(line.strip() for line in text.splitlines())]
+        for excerpt in candidates:
+            normalized_excerpt = _normalize_echo(excerpt)
+            if not normalized_excerpt or normalized_excerpt == normalized_heading:
+                continue
+            if normalized_body in {normalized_excerpt, _normalize_echo(f"{heading} {excerpt}")}:
+                matches.append({
+                    "id": sid, "law_name": str(row["law_name"]),
+                    "section_num": str(row["section_num"]), "text": excerpt,
+                })
+                break
+    return matches[0] if len(matches) == 1 else None
+
+
 def _remove_repeated_answer(body: str) -> str:
     """Collapse repeated, citation-terminated text without changing other answers."""
     match = _CITATION_RE.search(body)
@@ -160,20 +260,30 @@ def canonicalize_answer(
     corpus: Mapping[str, Mapping[str, Any]],
 ) -> tuple[str, list[dict[str, str]]]:
     """Return a citation-validated answer and its cited corpus rows."""
-    if raw_answer is None:
-        return ABSTAIN_TEXT, []
-    body = _remove_repeated_answer(extract_answer_body(raw_answer, question))
-    if not body or _is_abstention(body):
-        return ABSTAIN_TEXT, []
+    answer, citations, _ = assess_answer(raw_answer, question, prompt_ids, corpus)
+    return answer, citations
 
+
+def assess_answer(
+    raw_answer: str | None,
+    question: str,
+    prompt_ids: Sequence[str],
+    corpus: Mapping[str, Mapping[str, Any]],
+) -> tuple[str, list[dict[str, str]], str | None]:
+    """Validate the displayed answer body and explain any rejection."""
+    body = _remove_repeated_answer(extract_answer_body(raw_answer or "", question))
+    if not body:
+        return ABSTAIN_TEXT, [], "no_answer"
+    if _is_abstention(body):
+        return ABSTAIN_TEXT, [], "model_abstained"
     cited_ids = list(dict.fromkeys(_CITATION_RE.findall(body)))
     allowed = set(prompt_ids).intersection(corpus)
-    if (
-        not cited_ids
-        or any(statute_id not in allowed for statute_id in cited_ids)
-        or _is_copied_statute(body, cited_ids, corpus)
-    ):
-        return ABSTAIN_TEXT, []
+    if not cited_ids:
+        return ABSTAIN_TEXT, [], "missing_citations"
+    if any(statute_id not in allowed for statute_id in cited_ids):
+        return ABSTAIN_TEXT, [], "invalid_citations"
+    if _is_copied_statute(body, cited_ids, corpus):
+        return ABSTAIN_TEXT, [], "no_answer"
 
     legal_citations = [
         {
@@ -184,11 +294,45 @@ def canonicalize_answer(
         }
         for statute_id in cited_ids
     ]
-    return body, legal_citations
+    return body, legal_citations, None
 
 
 class LiveGenerator:
     """A loaded causal language model that streams decoded answer chunks."""
+
+    def find_excerpt(
+        self, question: str, candidate_ids: Sequence[str],
+        corpus: Mapping[str, Mapping[str, Any]], cancelled: threading.Event,
+    ) -> dict[str, str] | None:
+        """Make one recovery attempt using evidence from this retrieval."""
+        import torch
+        from transformers import StoppingCriteria, StoppingCriteriaList
+
+        if not candidate_ids or cancelled.is_set():
+            return None
+        tokens, included, _ = _make_prompt(
+            question, candidate_ids, corpus, self.tokenizer, self.max_input_tokens,
+            self.device, system_prompt=EXCERPT_PROMPT,
+            prompt_footer="\n\nคำตอบสั้นพร้อมรหัสตัวบท:",
+        )
+        if not included or cancelled.is_set():
+            return None
+
+        class CancelOnEvent(StoppingCriteria):
+            def __call__(self, _input_ids, _scores, **_kwargs):
+                return cancelled.is_set()
+
+        with torch.inference_mode():
+            output = self.model.generate(
+                tokens, attention_mask=torch.ones_like(tokens), do_sample=False,
+                max_new_tokens=min(160, self.max_new_tokens),
+                pad_token_id=self.tokenizer.eos_token_id,
+                stopping_criteria=StoppingCriteriaList([CancelOnEvent()]),
+            )
+        if cancelled.is_set():
+            return None
+        raw = self.tokenizer.decode(output[0, tokens.shape[-1]:], skip_special_tokens=True)
+        return grounded_excerpt(raw, included, corpus)
 
     def verify_answer(self, question: str, answer: str, citations: Sequence[Mapping[str, str]]) -> bool:
         """Ask the model to check relevance, support and completeness of a draft."""
@@ -274,20 +418,73 @@ class LiveGenerator:
         """Yield text deltas and a final result event for one question."""
         if cancelled.is_set():
             return
-        input_ids, included, omitted = _make_prompt(
+        selection_input, candidate_ids, selection_omitted = _make_prompt(
             question,
             retrieved_ids,
             corpus,
             self.tokenizer,
             self.max_input_tokens,
             self.device,
-            system_prompt=LIVE_SYSTEM_PROMPT,
-            prompt_footer="\n\nตอบคำถามข้างต้นโดยสรุปสั้น ๆ และใส่รหัสตัวบทที่รองรับในวงเล็บเหลี่ยมท้ายคำตอบ ห้ามทวนคำถามหรือตัวบท\nคำตอบ:",
+            system_prompt=SELECTION_PROMPT,
+            prompt_footer="\n\nรหัสตัวบทที่ตอบคำถาม:",
         )
-        input_tokens = int(input_ids.shape[-1])
+
+        import torch
+        from transformers import StoppingCriteria, StoppingCriteriaList, TextIteratorStreamer
+
+        class CancelOnEvent(StoppingCriteria):
+            def __call__(self, _input_ids: Any, _scores: Any, **_kwargs: Any) -> bool:
+                return cancelled.is_set()
+
+        started = perf_counter()
+        selection_text = None
+        selected_ids = []
+        selection_failure = "no_evidence"
+        if candidate_ids:
+            with torch.inference_mode():
+                output = self.model.generate(
+                    selection_input, attention_mask=torch.ones_like(selection_input),
+                    do_sample=False, max_new_tokens=64, pad_token_id=self.tokenizer.eos_token_id,
+                    stopping_criteria=StoppingCriteriaList([CancelOnEvent()]),
+                )
+            if cancelled.is_set():
+                return
+            selection_text = self.tokenizer.decode(
+                output[0, selection_input.shape[-1]:], skip_special_tokens=True,
+            ).strip()
+            selected, invalid = citation_audit(selection_text, candidate_ids, corpus)
+            if _is_abstention(selection_text):
+                selection_failure = "no_relevant_evidence"
+            elif not selected or invalid:
+                selection_failure = "invalid_selection"
+            else:
+                selected_ids = [sid for sid in candidate_ids if sid in selected]
+
+        included = []
+        omitted = selection_omitted
+        answer_sources = {}
+        if selected_ids:
+            answer_sources = {str(number): sid for number, sid in enumerate(selected_ids, 1)}
+            numbered_corpus = {number: corpus[sid] for number, sid in answer_sources.items()}
+            input_ids, included_numbers, omitted_numbers = _make_prompt(
+                question, list(answer_sources), numbered_corpus, self.tokenizer, self.max_input_tokens,
+                self.device, system_prompt=LIVE_SYSTEM_PROMPT,
+                prompt_footer=f"\n\nQuestion: {question}\nJSON:",
+            )
+            included = [answer_sources[number] for number in included_numbers]
+            omitted = selection_omitted + [answer_sources[number] for number in omitted_numbers]
+            answer_sources = {number: answer_sources[number] for number in included_numbers}
+            selection_failure = "no_evidence"
+        selection_trace = {
+            "candidate_ids": candidate_ids, "selected_ids": selected_ids,
+            "raw_selection": selection_text,
+            "selection_ms": (perf_counter() - started) * 1000 if candidate_ids else 0.0,
+        }
         if not included:
             yield {
+                **selection_trace,
                 "type": "result",
+                "answer_issue": selection_failure,
                 "raw_answer": None,
                 "prompt_ids": included,
                 "omitted_ids": omitted,
@@ -299,13 +496,9 @@ class LiveGenerator:
                 "ttft_ms": 0.0,
             }
             return
-
-        import torch
-        from transformers import StoppingCriteria, StoppingCriteriaList, TextIteratorStreamer
-
-        class CancelOnEvent(StoppingCriteria):
-            def __call__(self, _input_ids: Any, _scores: Any, **_kwargs: Any) -> bool:
-                return cancelled.is_set()
+        if cancelled.is_set():
+            return
+        input_tokens = int(input_ids.shape[-1])
 
         class ThaiTextIteratorStreamer(TextIteratorStreamer):
             """Decode the whole token prefix but publish stable new text eagerly.
@@ -420,11 +613,40 @@ class LiveGenerator:
         # Stream deltas are best-effort incremental text. Decode the returned
         # token suffix once for the authoritative answer and citation audit.
         raw_answer = generated_answer if generated_answer is not None else "".join(answer_parts)
-        cited_ids, invalid_ids = citation_audit(raw_answer, included, corpus)
+        draft, invalid_source_number = resolve_draft(raw_answer, answer_sources)
+        body = extract_answer_body(draft, question)
+        if body and not _is_abstention(body) and not _CITATION_RE.search(body) and not invalid_source_number:
+            try:
+                source_input, shown_numbers, _ = _make_prompt(
+                    question, list(answer_sources), numbered_corpus, self.tokenizer,
+                    self.max_input_tokens, self.device, system_prompt=SOURCE_PROMPT,
+                    prompt_footer=f"\n\nProposed answer: {body}\nSupporting passage numbers:",
+                )
+            except ValueError:
+                shown_numbers = []
+            if shown_numbers and not cancelled.is_set():
+                with torch.inference_mode():
+                    source_output = self.model.generate(
+                        source_input, attention_mask=torch.ones_like(source_input), do_sample=False,
+                        max_new_tokens=24, pad_token_id=self.tokenizer.eos_token_id,
+                        stopping_criteria=StoppingCriteriaList([CancelOnEvent()]),
+                    )
+                source_text = self.tokenizer.decode(
+                    source_output[0, source_input.shape[-1]:], skip_special_tokens=True,
+                ).strip()
+                if _NUMBER_LIST_RE.fullmatch(source_text):
+                    allowed_sources = {number: answer_sources[number] for number in shown_numbers}
+                    draft, invalid_source_number = resolve_draft(f"{body} {source_text}", allowed_sources)
+        if cancelled.is_set():
+            return
+        cited_ids, invalid_ids = citation_audit(draft, included, corpus)
         finished = perf_counter()
         yield {
+            **selection_trace,
             "type": "result",
             "raw_answer": raw_answer,
+            "draft_answer": draft,
+            "invalid_source_number": invalid_source_number,
             "prompt_ids": included,
             "omitted_ids": omitted,
             "cited_ids": cited_ids,

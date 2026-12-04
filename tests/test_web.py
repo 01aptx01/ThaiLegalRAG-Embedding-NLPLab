@@ -51,6 +51,73 @@ class WorkspaceTests(unittest.TestCase):
         self.assertTrue(result["insufficient_data"])
         self.assertEqual(result["answer"], "หลักฐานไม่เพียงพอ")
         self.assertEqual(result["legal_citations"], [])
+        self.assertEqual(result["answer_issue"], "unsupported_answer")
+        self.assertNotIn("grounded_excerpt", result)
+
+    def test_literal_statute_is_available_separately_from_generated_answer(self):
+        class CopyingGenerator(Generator):
+            def events(self, question, retrieved_ids, corpus, cancelled):
+                yield {
+                    "type": "result",
+                    "raw_answer": "[S00001] ตัวบท",
+                    "prompt_ids": list(retrieved_ids),
+                }
+
+        with TestClient(create_app(index=Index(), generator=CopyingGenerator())) as client:
+            response = client.post("/api/infer", json={"question": "คำถาม", "methods": ["r1"]})
+        result = next(event for line in response.iter_lines() if (event := json.loads(line))["type"] == "result")
+        self.assertTrue(result["insufficient_data"])
+        self.assertEqual(result["legal_citations"], [])
+        self.assertEqual(result["grounded_excerpt"], {
+            "id": "S00001", "law_name": "กฎหมาย", "section_num": "1", "text": "ตัวบท",
+        })
+
+    def test_rejected_summary_can_display_only_an_exact_source_paragraph(self):
+        class TwoParagraphIndex(Index):
+            corpus = {
+                "S00001": dict(Index.corpus["S00001"], section_content="ข้อความแรก\nข้อความที่สอง"),
+                "S00002": {"law_name": "กฎหมาย", "section_num": "2", "section_content": "ข้อความจากอีกมาตรา"},
+            }
+
+            def search(self, question, method, limit):
+                return list(self.corpus)
+
+        class RejectingGenerator(Generator):
+            def events(self, question, retrieved_ids, corpus, cancelled):
+                yield {
+                    "type": "result",
+                    "raw_answer": '{"answer": "ข้อความที่สอง", "sources": [1, 2]}',
+                    "draft_answer": "ข้อความที่สอง [S00001] [S00002]",
+                    "prompt_ids": list(retrieved_ids),
+                }
+
+            def verify_answer(self, *_):
+                return False
+
+        with TestClient(create_app(index=TwoParagraphIndex(), generator=RejectingGenerator())) as client:
+            response = client.post("/api/infer", json={"question": "คำถาม", "methods": ["r1"]})
+        result = next(event for line in response.iter_lines() if (event := json.loads(line))["type"] == "result")
+        self.assertEqual(result["answer_issue"], "unsupported_answer")
+        self.assertEqual(result["legal_citations"], [])
+        self.assertEqual(result["grounded_excerpt"], {
+            "id": "S00001", "law_name": "กฎหมาย", "section_num": "1", "text": "ข้อความที่สอง",
+        })
+
+    def test_invalid_and_missing_citations_have_distinct_reasons(self):
+        class DraftGenerator(Generator):
+            def verify_answer(self, *args):
+                raise AssertionError("Rejection must happen before semantic verification")
+
+            def events(self, question, retrieved_ids, corpus, cancelled):
+                yield {"type": "result", "raw_answer": question + " คำตอบ", "prompt_ids": ["S00001"]}
+
+        with TestClient(create_app(index=Index(), generator=DraftGenerator())) as client:
+            for question, issue in [("ทดสอบ", "missing_citations"), ("ทดสอบ [S99999]", "invalid_citations")]:
+                with self.subTest(issue=issue):
+                    response = client.post("/api/infer", json={"question": question, "methods": ["r1"]})
+                    events = [json.loads(line) for line in response.iter_lines()]
+                    self.assertEqual(events[1]["answer_issue"], issue)
+                    self.assertEqual(events[1]["legal_citations"], [])
 
     def test_streams_retrieval_before_generation_for_each_selected_method(self):
         with TestClient(create_app(index=Index(), generator=Generator())) as client:

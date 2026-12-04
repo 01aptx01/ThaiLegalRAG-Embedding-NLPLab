@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .config import RunConfig
 from .generation import ABSTAIN_TEXT
-from .inference_generation import canonicalize_answer, citation_audit
+from .inference_generation import assess_answer, citation_audit, grounded_excerpt
 
 logger = logging.getLogger(__name__)
 
@@ -35,10 +35,13 @@ def _structured_result(question: str, event: dict, corpus) -> dict:
         # their model text in the older ``answer`` field.
         raw_answer = event.get("answer")
 
-    answer, legal_citations = canonicalize_answer(raw_answer, question, prompt_ids, corpus)
-    cited_ids, invalid_ids = citation_audit(raw_answer, prompt_ids, corpus)
-    if raw_answer is None and not prompt_ids:
-        answer = ABSTAIN_TEXT
+    draft = event.get("draft_answer", raw_answer)
+    answer, legal_citations, answer_issue = assess_answer(draft, question, prompt_ids, corpus)
+    cited_ids, invalid_ids = citation_audit(draft, prompt_ids, corpus)
+    if event.get("invalid_source_number"):
+        answer, legal_citations, answer_issue = ABSTAIN_TEXT, [], "invalid_citations"
+    if raw_answer is None and not prompt_ids and event.get("answer_issue"):
+        answer_issue = event["answer_issue"]
 
     return {
         **event,
@@ -47,6 +50,7 @@ def _structured_result(question: str, event: dict, corpus) -> dict:
         "answer": answer,
         "raw_answer": raw_answer,
         "insufficient_data": answer == ABSTAIN_TEXT,
+        "answer_issue": answer_issue,
         "legal_citations": legal_citations,
         "prompt_ids": prompt_ids,
         "omitted_ids": event.get("omitted_ids", []),
@@ -111,8 +115,10 @@ def _event_stream(index, generator, query, cancelled):
                 for event in events:
                     if event.get("type") == "result":
                         result = _structured_result(query.question, event, index.corpus)
+                        draft_citation_ids = [row["id"] for row in result["legal_citations"]]
                         if result["legal_citations"]:
                             verifier = getattr(generator, "verify_answer", None)
+                            issue = "unsupported_answer" if callable(verifier) else "verification_failed"
                             try:
                                 supported = callable(verifier) and verifier(
                                     query.question, result["answer"], result["legal_citations"],
@@ -120,8 +126,31 @@ def _event_stream(index, generator, query, cancelled):
                             except Exception:
                                 logger.exception("Answer verification failed")
                                 supported = False
+                                issue = "verification_failed"
                             if not supported:
-                                result.update(answer=ABSTAIN_TEXT, insufficient_data=True, legal_citations=[])
+                                result.update(
+                                    answer=ABSTAIN_TEXT, insufficient_data=True,
+                                    legal_citations=[], answer_issue=issue,
+                                )
+                        if result["answer_issue"] in {"missing_citations", "no_answer", "unsupported_answer"}:
+                            excerpt = grounded_excerpt(
+                                result.get("draft_answer", result["raw_answer"]), result["prompt_ids"], index.corpus,
+                            )
+                            finder = getattr(generator, "find_excerpt", None)
+                            if excerpt is None and callable(finder):
+                                try:
+                                    excerpt_ids = draft_citation_ids
+                                    if result["answer_issue"] == "missing_citations":
+                                        excerpt_ids = result["prompt_ids"]
+                                    elif result["answer_issue"] == "no_answer":
+                                        excerpt_ids = result.get("candidate_ids", [])
+                                    excerpt = finder(query.question, excerpt_ids, index.corpus, cancelled)
+                                except Exception:
+                                    logger.exception("Could not recover an excerpt from the candidate statutes")
+                            if cancelled.is_set():
+                                return
+                            if excerpt:
+                                result["grounded_excerpt"] = excerpt
                         yield result | {"method": method}
                     else:
                         yield {**event, "method": method}
