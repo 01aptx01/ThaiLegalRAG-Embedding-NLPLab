@@ -86,6 +86,7 @@ def build_index(output_dir: Path, *, corpus_revision: str | None = None,
     parent.mkdir(parents=True, exist_ok=True)
     temp_dir = Path(tempfile.mkdtemp(prefix=f".{output_dir.name}.", dir=parent))
     try:
+        # Match benchmark retrieval: one whole statute per index row, no sub-chunks.
         ids = list(corpus)
         texts = [search_text(corpus[sid]["section_content"]) for sid in ids]
         tokens = [_tokenize(text) for text in texts]

@@ -1,4 +1,8 @@
-"""End-to-end orchestration for pinned, auditable Thai legal RAG runs."""
+"""End-to-end orchestration for pinned, auditable Thai legal RAG runs.
+
+Retrieval indexes each source statute as one unit without splitting it into
+smaller chunks. See docs/retrieval.md for limits and tradeoffs.
+"""
 
 from __future__ import annotations
 

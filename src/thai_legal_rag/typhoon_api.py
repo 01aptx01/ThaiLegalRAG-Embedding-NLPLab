@@ -99,6 +99,7 @@ class TyphoonAPIGenerator:
         messages = _prompt_messages(question, [], system, footer)
         if self._token_count(messages) > self.config.max_input_tokens:
             raise TyphoonAPIError("คำถามและคำสั่งยาวเกินงบ token ของ Typhoon API")
+        # Pack whole statutes; omit an item that cannot fit and try the next one.
         blocks, included, omitted = [], [], []
         for sid in ids:
             block = f"[{sid}] {corpus[sid]['section_content']}"

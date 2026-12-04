@@ -110,6 +110,7 @@ def run_retrieval(corpus, questions, config, bge_revision, device, dtype, run_di
     run_dir.mkdir(parents=True, exist_ok=True)
     if questions.empty:
         raise ValueError("retrieval requires at least one question")
+    # One whole statute per retrieval unit; tokenization below is not chunking.
     statute_ids = list(corpus)
     statute_texts = [search_text(corpus[sid]["section_content"]) for sid in statute_ids]
     query_texts = [search_text(question) for question in questions["question"]]
