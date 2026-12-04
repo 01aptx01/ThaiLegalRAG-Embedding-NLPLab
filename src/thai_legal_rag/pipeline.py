@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .config import RunConfig
+from .config import RunConfig, DEFAULT_TYPHOON_API_CONFIG
 from .device import resolve_device
 
 logger = logging.getLogger(__name__)
@@ -75,6 +75,9 @@ def run(config: RunConfig) -> Path:
     from .data import DATASETS, load_sources, prepare_data, select_generation_questions
     from .retrieval import run_retrieval, write_subset_summary
 
+    if not config.retrieval_only:
+        if not os.environ.get(DEFAULT_TYPHOON_API_CONFIG.api_key_env, "").strip():
+            raise ValueError(f"Set {DEFAULT_TYPHOON_API_CONFIG.api_key_env} to run generation")
     device = resolve_device(config.device)
     dtype = torch.float16 if device == "cuda" else torch.float32
     # Preserve the notebook's deterministic seed behavior, now including CUDA.
@@ -94,16 +97,15 @@ def run(config: RunConfig) -> Path:
         "dataset_revisions": {}, "python": platform.python_version(), "versions": _versions(),
         "device": device, "dtype": str(dtype), "retrieval_only": config.retrieval_only,
         "bge": config.bge_id, "bge_revision": None, "bge_max_tokens": config.bge_max_tokens,
-        "bge_batch_size": config.bge_batch_size, "generator": config.generator_id,
+        "bge_batch_size": config.bge_batch_size, "generator": DEFAULT_TYPHOON_API_CONFIG.model_id,
         "generator_revision": None, "top_k": config.top_k, "rank_k": config.rank_k,
-        "max_input_tokens": config.max_input_tokens, "max_new_tokens": config.max_new_tokens,
+        "max_input_tokens": DEFAULT_TYPHOON_API_CONFIG.max_input_tokens, "max_new_tokens": DEFAULT_TYPHOON_API_CONFIG.default_max_new_tokens,
         "pilot_questions": config.pilot_questions,
         "pilot_generation_questions": config.pilot_generation_questions,
         "test_generation_questions": config.test_generation_questions,
         "requested_revisions": {
             "corpus": config.corpus_revision, "pilot": config.pilot_revision,
             "test": config.test_revision, "bge": config.bge_revision,
-            "generator": config.generator_revision,
         },
         "generation_question_ids": [], "stages": {},
     }
@@ -143,15 +145,15 @@ def run(config: RunConfig) -> Path:
         # Preserve the notebook's run_config.json fields for downstream review scripts.
         SYSTEM_PROMPT = ""
         if not config.retrieval_only:
-            from .generation import SYSTEM_PROMPT
+            from .typhoon_api import ANSWER_PROMPT as SYSTEM_PROMPT
         run_config = {
             "mode": config.mode, "seed": config.seed, "device": device, "dtype": str(dtype),
             "datasets": DATASETS, "dataset_revisions": dataset_revisions,
             "bge": config.bge_id, "bge_revision": bge_revision,
             "bge_max_tokens": config.bge_max_tokens, "bge_batch_size": config.bge_batch_size,
-            "generator": config.generator_id, "generator_revision": None,
+            "generator": DEFAULT_TYPHOON_API_CONFIG.model_id, "generator_revision": None,
             "top_k": config.top_k, "rank_k": config.rank_k,
-            "max_input_tokens": config.max_input_tokens, "max_new_tokens": config.max_new_tokens,
+            "max_input_tokens": DEFAULT_TYPHOON_API_CONFIG.max_input_tokens, "max_new_tokens": DEFAULT_TYPHOON_API_CONFIG.default_max_new_tokens,
             "system_prompt": SYSTEM_PROMPT, "generation_question_ids": generation_questions.index.tolist(),
             "versions": manifest["versions"],
         }
@@ -163,15 +165,15 @@ def run(config: RunConfig) -> Path:
                     f"No eligible generation questions were selected. Retrieval and audits are in {run_dir}; "
                     "rerun with retrieval-only or inspect question_audit.csv and mapping_audit.csv."
                 )
-            from .generation import run_generation
-            generator_revision = _resolve_model_revision(api, config.generator_id, config.generator_revision)
-            manifest["generator_revision"] = generator_revision
-            run_config["generator_revision"] = generator_revision
+            from .benchmark_generation import run_generation
+            manifest["generator_tokenizer"] = DEFAULT_TYPHOON_API_CONFIG.tokenizer_id
+            manifest["generator_tokenizer_revision"] = DEFAULT_TYPHOON_API_CONFIG.tokenizer_revision
+            run_config["generator_tokenizer_revision"] = DEFAULT_TYPHOON_API_CONFIG.tokenizer_revision
             _write_json(run_dir / "run_config.json", run_config)
             _write_json(manifest_path, manifest)
             run_generation(
                 corpus, generation_questions, generation_retrieval, config,
-                generator_revision, device, dtype, run_dir,
+                run_dir,
             )
             manifest["stages"]["generation"] = "complete"
         else:

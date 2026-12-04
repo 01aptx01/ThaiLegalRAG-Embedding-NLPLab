@@ -78,11 +78,13 @@ thai-legal-rag-web serve --index inference_index --device cpu
 
 ## รันการทดลองจาก Terminal
 
-ถ้าใช้เฉพาะ Notebook หรือคำสั่งทดลอง ให้ติดตั้งด้วย `python -m pip install -e .` แล้วรันคำสั่งนี้
+ถ้าใช้คำสั่งทดลอง ให้ติดตั้งด้วย `python -m pip install -e .` แล้วรันคำสั่งนี้
 
 ```bash
 thai-legal-rag run --mode pilot --retrieval-only
 ```
+
+หากต้องการสร้างคำตอบด้วย ให้ตั้ง `TYPHOON_API_KEY` แล้วละ `--retrieval-only` ระบบจะใช้ Typhoon API และขั้นตอนเดียวกับเว็บ
 
 คำสั่งทดลองยังสร้างเวกเตอร์ BGE-M3 ให้ครบทั้งคลัง แม้เลือกคำถาม pilot น้อยหรือเปิด `--retrieval-only` ซึ่งข้ามเฉพาะการสร้างคำตอบ ถ้าต้องการลองบน CPU แบบสั้น ให้ใช้เส้นทางเปิดเว็บด้านบน ดูขั้นตอนทดสอบและรูปแบบผลที่ [การทดลองและการประเมินผล](evaluation.md)
 

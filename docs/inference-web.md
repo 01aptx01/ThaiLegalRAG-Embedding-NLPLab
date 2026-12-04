@@ -17,7 +17,7 @@
 
 เมื่อหลักฐานไม่เพียงพอสำหรับคำตอบที่อ้างอิงได้ ระบบจะแจ้งในส่วนคำตอบ เมื่อใช้ `serve --retrieval-only` หรือปิดการสร้างคำตอบใน Compare เว็บจะแสดงเฉพาะผลค้น เมื่อต้องการคำตอบ ให้ตั้ง `TYPHOON_API_KEY` ที่ backend และเปิดตัวเลือก Generator ใน Compare หากสร้างดัชนีด้วย `--no-dense` จะใช้ได้สามวิธี
 
-Generator ของเว็บส่งคำถามและตัวบทของแต่ละ Retriever ไปยัง `typhoon-v2.5-30b-a3b-instruct` ผ่าน Typhoon API ที่ `temperature=0` ระบบใช้ tokenizer ของ Typhoon ตรวจงบข้อความเข้า 6,144 token โดยข้ามมาตราที่ใส่ไม่ครบ หากคำตอบที่ขอด้วยงบเริ่มต้น 1,024 token ถูกตัด ระบบลองอีกครั้งด้วยงบ 1,536 token ตัวเลขการใช้งานใน Trace มาจาก API สำหรับคำขอร่างคำตอบที่ใช้จริง หากต้องการจำลองการรันเว็บแบบเดิมบนเครื่อง ให้ระบุ `--generator-revision` ของโมเดลท้องถิ่น
+Generator ของเว็บส่งคำถามและตัวบทของแต่ละ Retriever ไปยัง `typhoon-v2.5-30b-a3b-instruct` ผ่าน Typhoon API ที่ `temperature=0` ระบบใช้ tokenizer ของ Typhoon ตรวจงบข้อความเข้า 6,144 token โดยข้ามมาตราที่ใส่ไม่ครบ หากคำตอบที่ขอด้วยงบเริ่มต้น 1,024 token ถูกตัด ระบบลองอีกครั้งด้วยงบ 1,536 token ตัวเลขการใช้งานใน Trace มาจาก API สำหรับคำขอร่างคำตอบที่ใช้จริง Benchmark ใช้ขั้นตอนเดียวกัน
 
 ดูค่าเริ่มต้นที่ [config.py](../src/thai_legal_rag/config.py) โดย `RetrievalConfig` กำหนด Top K ที่ใช้ร่วมกัน, `WebConfig` กำหนดค่าเซิร์ฟเวอร์ และ `TyphoonAPIConfig` กำหนดรุ่นโมเดล งบ token และการเชื่อมต่อ ตั้ง `TYPHOON_API_KEY` ผ่าน environment ของ backend และใช้ `serve --help` ดูค่าที่กำหนดรายรอบได้จาก CLI
 

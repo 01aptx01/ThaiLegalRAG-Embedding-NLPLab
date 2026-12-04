@@ -9,7 +9,6 @@
     <a href="docs/README.md">คู่มือ</a> ·
     <a href="#ตัวอย่างผลรันจริง">ตัวอย่างผลรันจริง</a> ·
     <a href="docs/getting-started.md#เปิดหน้าเว็บบนเครื่อง">เปิดเดโมบนเครื่อง</a> ·
-    <a href="notebooks/Thai_Legal_RAG_Clean.ipynb">Notebook</a> ·
     <a href="https://github.com/01aptx01/ThaiLegalRAG-Embedding-NLPLab/issues/new">แจ้งปัญหาหรือเสนอฟีเจอร์</a>
   </p>
 </div>
@@ -65,7 +64,7 @@
 
 BGE-M3 ได้ Recall@5 สูงสุดในรอบนี้ และใช้เวลาสร้างดัชนีกับค้นต่อข้อมากกว่าวิธีอื่น ตัวเลขเวลามาจาก Notebook บน CPU โดยจับเวลาตัดคำร่วมของ R1–R3 แยกจากตัวเลขในตาราง [คะแนนค้นรายวิธี](docs/evaluation-results/pilot-20261201/retrieval_summary.csv) · [อันดับและคะแนนรายคำถาม](docs/evaluation-results/pilot-20261201/retrieval_rows.jsonl) · [รุ่นข้อมูลกับการตั้งค่า](docs/evaluation-results/pilot-20261201/manifest.json)
 
-การสร้างคำตอบใช้ 4 คำถาม รวม 16 คำตอบ โดย 13 คำตอบถึงเพดาน 256 tokens คุณภาพคำตอบยังรอคะแนนจากคนตรวจ [ผลสร้างคำตอบ](docs/evaluation-results/pilot-20261201/generation_summary.csv)
+ผลเดิมใช้ Typhoon 2 1B ท้องถิ่นสร้างคำตอบ 4 คำถาม รวม 16 คำตอบ โดย 13 คำตอบถึงเพดาน 256 tokens; ระบบปัจจุบันใช้ Typhoon API ทั้งเว็บและ benchmark คุณภาพคำตอบยังรอคะแนนจากคนตรวจ [ผลสร้างคำตอบ](docs/evaluation-results/pilot-20261201/generation_summary.csv)
 
 ## ตัวอย่างผลรันจริง
 
@@ -171,7 +170,7 @@ thai-legal-rag-web serve --device cpu --evaluation-run docs/evaluation-results/p
 | รัน pilot หรือ test แล้วอ่านคะแนนและนำเข้าคะแนนคนตรวจ | [การทดลองและการประเมินผล](docs/evaluation.md) |
 | เปิดเว็บ เชื่อม API หรือตามโค้ดจากหน้าจอไปถึงโมเดล | [หน้าเว็บและ API](docs/inference-web.md) |
 
-ดูหน้าที่ของแต่ละโฟลเดอร์และไฟล์ใน [โครงสร้างโปรเจกต์](docs/repository-structure.md) และดูตารางเทียบเซลล์กับโค้ด Python ใน [สารบัญเอกสาร](docs/README.md#เทียบกับ-notebook-ต้นฉบับ)
+ดูหน้าที่ของแต่ละโฟลเดอร์และไฟล์ใน [โครงสร้างโปรเจกต์](docs/repository-structure.md)
 
 ![Trace ของผลค้นจริง แสดงรหัสมาตราที่ค้นได้และช่องติดตาม prompt, citation และ token](docs/screenshots/trace.jpg)
 

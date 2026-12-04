@@ -24,7 +24,6 @@ from .config import (
     DEFAULT_TYPHOON_API_CONFIG,
     DEFAULT_WEB_CONFIG,
     RetrievalConfig,
-    RunConfig,
     TyphoonAPIConfig,
     WebConfig,
 )
@@ -203,7 +202,6 @@ def create_app(
     evaluation_dir: Path | None = None,
     frontend_dir: Path | None = None,
     device: str | None = None,
-    generator_revision: str | None = None,
     retrieval_only: bool = False,
     max_new_tokens: int | None = None,
     web_config: WebConfig | None = None,
@@ -226,22 +224,14 @@ def create_app(
             app.state.index = InferenceIndex.load(configured_index_dir, device=runtime_device)
         cloud_generator = None
         if app.state.index is not None and generator is None and configured_index_dir is not None and not retrieval_only:
-            if generator_revision is None:
-                cloud_generator = TyphoonAPIGenerator.load(
-                    max_new_tokens if max_new_tokens is not None else typhoon_config.default_max_new_tokens,
-                    config=typhoon_config,
-                )
-                app.state.generator = cloud_generator
-                if cloud_generator is None:
-                    app.state.generator_hint = f"ตั้ง {typhoon_config.api_key_env} ที่ backend แล้วเริ่มเซิร์ฟเวอร์ใหม่"
-                    logger.warning("%s is missing; the workspace can search without generating", typhoon_config.api_key_env)
-            else:
-                from .inference_generation import LiveGenerator
-
-                app.state.generator = LiveGenerator.load(
-                    device=runtime_device, revision=generator_revision,
-                    max_new_tokens=max_new_tokens if max_new_tokens is not None else RunConfig.max_new_tokens,
-                )
+            cloud_generator = TyphoonAPIGenerator.load(
+                max_new_tokens if max_new_tokens is not None else typhoon_config.default_max_new_tokens,
+                config=typhoon_config,
+            )
+            app.state.generator = cloud_generator
+            if cloud_generator is None:
+                app.state.generator_hint = f"ตั้ง {typhoon_config.api_key_env} ที่ backend แล้วเริ่มเซิร์ฟเวอร์ใหม่"
+                logger.warning("%s is missing; the workspace can search without generating", typhoon_config.api_key_env)
         try:
             yield
         finally:
@@ -370,11 +360,9 @@ def main(argv: list[str] | None = None) -> int:
     serve.add_argument("--index", type=Path, default=web_defaults.index_dir)
     serve.add_argument("--frontend", type=Path, default=web_defaults.frontend_dir)
     serve.add_argument("--evaluation-run", type=Path)
-    serve.add_argument("--generator-revision", help="use the local Hugging Face generator at this revision")
     serve.add_argument(
         "--max-new-tokens", type=int,
-        help=(f"answer budget (default: {typhoon_defaults.default_max_new_tokens} cloud, "
-              f"{RunConfig.max_new_tokens} local)"),
+        help=f"answer budget (default: {typhoon_defaults.default_max_new_tokens})",
     )
     serve.add_argument("--retrieval-only", action="store_true")
     serve.add_argument("--host", default=web_defaults.host)
@@ -401,9 +389,7 @@ def main(argv: list[str] | None = None) -> int:
 
     import uvicorn
 
-    max_new_tokens = (
-        RunConfig.max_new_tokens if args.generator_revision else typhoon_defaults.max_new_tokens
-    )
+    max_new_tokens = typhoon_defaults.max_new_tokens
     if args.max_new_tokens is not None:
         try:
             typhoon_defaults.validate_max_new_tokens(args.max_new_tokens, maximum=max_new_tokens)
@@ -424,7 +410,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"Index missing at {args.index}. Run thai-legal-rag-web build-index first.")
     uvicorn.run(
         create_app(
-            evaluation_dir=args.evaluation_run, generator_revision=args.generator_revision,
+            evaluation_dir=args.evaluation_run,
             retrieval_only=args.retrieval_only, max_new_tokens=args.max_new_tokens,
             web_config=web_config, typhoon_config=typhoon_defaults,
         ),

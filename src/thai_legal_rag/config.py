@@ -117,7 +117,7 @@ class TyphoonAPIConfig:
             raise ValueError("min_request_interval_seconds must be at least 0")
 
     def validate_max_new_tokens(self, value: int, *, maximum: int | None = None) -> int:
-        """Validate an answer budget, optionally against the local model's lower cap."""
+        """Validate an answer budget."""
         limit = self.max_new_tokens if maximum is None else maximum
         if type(value) is not int or not 1 <= value <= limit:
             raise ValueError(f"max_new_tokens must be between 1 and {limit}")
@@ -129,7 +129,7 @@ DEFAULT_TYPHOON_API_CONFIG = TyphoonAPIConfig()
 
 @dataclass(frozen=True)
 class RunConfig:
-    """The historical, serialized offline experiment settings."""
+    """Experiment settings; generation uses the shared Typhoon API configuration."""
 
     mode: str = "pilot"
     retrieval_only: bool = False
@@ -143,15 +143,11 @@ class RunConfig:
     pilot_revision: str | None = None
     test_revision: str | None = None
     bge_revision: str | None = None
-    generator_revision: str | None = None
     bge_batch_size: int = DEFAULT_BGE_BATCH_SIZE
     top_k: int = DEFAULT_RETRIEVAL_CONFIG.top_k
     rank_k: int = DEFAULT_RETRIEVAL_CONFIG.rank_k
     bge_id: str = "BAAI/bge-m3"
     bge_max_tokens: int = 4096
-    generator_id: str = "typhoon-ai/llama3.2-typhoon2-1b-instruct"
-    max_input_tokens: int = 4096
-    max_new_tokens: int = 256
 
     def __post_init__(self) -> None:
         if self.mode not in {"pilot", "test"}:

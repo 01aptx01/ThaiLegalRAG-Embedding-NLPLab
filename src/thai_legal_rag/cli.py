@@ -22,7 +22,7 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("--pilot-questions", type=int, default=defaults.pilot_questions)
     run.add_argument("--pilot-generation-questions", type=int, default=defaults.pilot_generation_questions)
     run.add_argument("--test-generation-questions", type=int, default=defaults.test_generation_questions)
-    for name in ("corpus", "pilot", "test", "bge", "generator"):
+    for name in ("corpus", "pilot", "test", "bge"):
         run.add_argument(f"--{name}-revision", metavar="REF", help=f"pin {name} to a Hugging Face revision")
     run.add_argument("--bge-batch-size", type=int, default=defaults.bge_batch_size)
 
@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
                 test_generation_questions=args.test_generation_questions,
                 corpus_revision=args.corpus_revision, pilot_revision=args.pilot_revision,
                 test_revision=args.test_revision, bge_revision=args.bge_revision,
-                generator_revision=args.generator_revision, bge_batch_size=args.bge_batch_size,
+                bge_batch_size=args.bge_batch_size,
             )
             from .pipeline import run
             run_dir = run(config)

@@ -15,20 +15,19 @@ from thai_legal_rag.config import (
 
 
 class RuntimeConfigTests(unittest.TestCase):
-    def test_run_config_retains_historical_field_schema_and_defaults(self):
+    def test_run_config_has_shared_defaults(self):
         self.assertEqual(
             [field.name for field in dataclasses.fields(RunConfig)],
             [
                 "mode", "retrieval_only", "output_dir", "device", "seed", "pilot_questions",
                 "pilot_generation_questions", "test_generation_questions", "corpus_revision",
-                "pilot_revision", "test_revision", "bge_revision", "generator_revision",
+                "pilot_revision", "test_revision", "bge_revision",
                 "bge_batch_size", "top_k", "rank_k", "bge_id", "bge_max_tokens",
-                "generator_id", "max_input_tokens", "max_new_tokens",
             ],
         )
         config = RunConfig()
         self.assertEqual((config.top_k, config.rank_k), (DEFAULT_RETRIEVAL_CONFIG.top_k, DEFAULT_RETRIEVAL_CONFIG.rank_k))
-        self.assertEqual((config.mode, config.max_new_tokens), ("pilot", 256))
+        self.assertEqual(config.mode, "pilot")
 
     def test_context_budget_must_include_prompt_overhead_and_largest_output(self):
         self.assertEqual(

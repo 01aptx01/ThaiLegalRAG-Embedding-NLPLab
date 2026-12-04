@@ -16,7 +16,7 @@
 
 คำถามชุดย่อยที่ใช้สร้างคำตอบเลือกจากข้อที่มีคำตอบอ้างอิง โปรแกรมใช้ seed สลับลำดับก่อนจัดกลุ่มตามชื่อกฎหมาย แล้วเลือกตำแหน่งที่กระจายตลอดรายการ วิธีค้นทุกแบบใช้คำถามชุดเดียวกัน รหัสข้อที่ใช้จริงอยู่ใน `question_ids` และ `generation_question_ids` ของ manifest
 
-ถ้าจะรันซ้ำเพื่อเทียบผล ให้ใช้รุ่นชุดข้อมูลและโมเดลจาก `manifest.json` เดิมกับ `--corpus-revision`, `--pilot-revision`, `--test-revision`, `--bge-revision` และ `--generator-revision` คงค่า seed จำนวนคำถาม อุปกรณ์ และรุ่นแพ็กเกจให้ใกล้เคียงกัน ดูตัวเลือกด้วย `thai-legal-rag run --help`
+ถ้าจะรันซ้ำเพื่อเทียบผลค้น ให้ใช้รุ่นชุดข้อมูลและ BGE จาก `manifest.json` เดิมกับ `--corpus-revision`, `--pilot-revision`, `--test-revision`, `--bge-revision` คงค่า seed จำนวนคำถาม อุปกรณ์ และรุ่นแพ็กเกจให้ใกล้เคียงกัน ดูตัวเลือกด้วย `thai-legal-rag run --help`
 
 | ตัวเลือก | ค่าเริ่มต้น | ใช้เมื่อ |
 | --- | --- | --- |
@@ -90,3 +90,5 @@ thai-legal-rag review rag_results/pilot_YYYYMMDD_HHMMSS_MICROSECONDS --scores /p
 ผลแต่ละรอบอยู่ใน `rag_results/` หรือตำแหน่งที่กำหนดด้วย `--output-dir` เมื่อรันสำเร็จจะมี ZIP อยู่ข้างโฟลเดอร์ ถ้ารันสะดุด ให้เปิด `manifest.json` ดูขั้นที่เสร็จแล้วและข้อความ `error` หลังนำเข้าคะแนนที่ถูกต้อง คำสั่ง review จะเขียน `human_summary.csv` และ `human_evidence_stages.csv` แล้วอัปเดต ZIP แม้ผลสรุปจะมีเพียงหัวตาราง
 
 นำผลค้นมาเปิดใน Evaluate ได้โดยใช้ `thai-legal-rag-web serve --evaluation-run <โฟลเดอร์รอบ>` ร่วมกับดัชนีที่สร้างไว้ ให้ชี้ไปยังโฟลเดอร์ที่มี `retrieval_summary.csv` ดูวิธีอ่านกราฟใน [คู่มือหน้าเว็บ](inference-web.md#ใช้แต่ละหน้า)
+
+การสร้างคำตอบในรอบใหม่ใช้ Typhoon API และขั้นตอนตรวจคำตอบเดียวกับเว็บ ต้องตั้ง `TYPHOON_API_KEY` ก่อนรันโดยไม่ใช้ `--retrieval-only` ผลสร้างคำตอบ pilot ที่เก็บไว้เดิมใช้โมเดลท้องถิ่นคนละรุ่น จึงไม่ควรเทียบเป็นผลของ API โดยตรง รุ่น API เป็นชื่อโมเดลที่ผู้ให้บริการอาจปรับได้ ไม่สามารถ pin checkpoint ได้

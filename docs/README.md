@@ -8,7 +8,7 @@
 | ตามข้อมูลจริงจากแถวดิบถึงคำตอบ | [เส้นทางข้อมูลและผลลัพธ์](#เส้นทางข้อมูลและผลลัพธ์) |
 | วัดผลหรือให้คนตรวจคำตอบ | [การทดลองและการประเมินผล](evaluation.md) |
 | ใช้ Playground, Compare, Evaluate, History หรือ API | [หน้าเว็บและ API](inference-web.md) |
-| หาโค้ดและชุดทดสอบที่เกี่ยวข้อง | [โครงสร้างโปรเจกต์](repository-structure.md) · [เทียบกับ Notebook ต้นฉบับ](#เทียบกับ-notebook-ต้นฉบับ) |
+| หาโค้ดและชุดทดสอบที่เกี่ยวข้อง | [โครงสร้างโปรเจกต์](repository-structure.md) |
 
 ## เปิดเว็บครั้งแรก
 
@@ -45,16 +45,3 @@ thai-legal-rag-web serve --retrieval-only --device cpu
 | ภาพเว็บและคะแนน Evaluate | หน้าจอจริงพร้อม R1–R4 และ Typhoon ส่วนคะแนนในภาพมาจาก pilot 40 ข้อบน CPU ครบสี่วิธี | [ภาพและที่มา](screenshots/README.md) · [ตารางคะแนน](evaluation-results/pilot-20261201/retrieval_summary.csv) |
 
 ถ้าต้องการวัดผลทั้งสี่วิธี ให้ใช้ `thai-legal-rag run` ตาม [คู่มือการทดลอง](evaluation.md#เลือกรอบที่จะรัน) ส่วนหน้า Evaluate อ่านผลจากโฟลเดอร์ที่ส่งผ่าน `serve --evaluation-run`
-
-## เทียบกับ Notebook ต้นฉบับ
-
-เลขในตารางนับทุกเซลล์ตั้งแต่ 1 ใน [Thai_Legal_RAG_Clean.ipynb](../notebooks/Thai_Legal_RAG_Clean.ipynb)
-
-| เซลล์ | งาน | ไฟล์ Python หรือไฟล์ตั้งค่า |
-| --- | --- | --- |
-| 3–4 | ติดตั้งและกำหนดค่าเริ่มต้น | [pyproject.toml](../pyproject.toml), [config.py](../src/thai_legal_rag/config.py), [cli.py](../src/thai_legal_rag/cli.py) |
-| 6, 8–9, 11 | โหลดข้อมูล จับคู่มาตรา และเลือกคำถาม | [data.py](../src/thai_legal_rag/data.py) |
-| 13, 15–16, 18–19 | วัดความยาวมาตรา จัดอันดับ และคำนวณคะแนน | [retrieval.py](../src/thai_legal_rag/retrieval.py) |
-| 21, 23 | สร้างคำตอบ ตรวจรหัสอ้างอิง และเตรียมแบบประเมิน | [generation.py](../src/thai_legal_rag/generation.py) |
-| 25 | นำเข้าคะแนนจากคนตรวจ | [review.py](../src/thai_legal_rag/review.py) |
-| 27 | รวมผลเป็น ZIP | [pipeline.py](../src/thai_legal_rag/pipeline.py) |
