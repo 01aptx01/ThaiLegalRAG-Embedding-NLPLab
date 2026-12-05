@@ -55,6 +55,8 @@ thai-legal-rag-web serve --index inference_index/sparse --retrieval-only --devic
 
 เปิด [http://127.0.0.1:8000](http://127.0.0.1:8000) แล้วลองถามว่า “บุคคลบรรลุนิติภาวะเมื่ออายุเท่าใด” เลือก TF-IDF และกดค้นหลักฐาน จากนั้นเปิดตัวบทในผลค้น โหมดนี้ใช้สามวิธีและปิดการสร้างคำตอบ ดัชนีอยู่ใน `inference_index/sparse` หากจะเปิดใหม่ ให้รันเฉพาะ `serve` จากโฟลเดอร์เดิม
 
+ครั้งถัดไปไม่ต้องสร้างดัชนีใหม่ ให้เปิดเซิร์ฟเวอร์โดยใช้ดัชนีเดิมด้วย `thai-legal-rag-web serve --index inference_index/sparse --retrieval-only --device cpu` หากดัชนีของคุณอยู่ใน `inference_index/` โดยตรง ให้ใช้ `thai-legal-rag-web serve --device cpu` แทน
+
 ## เปิดทั้งสี่วิธีและสร้างคำตอบ
 
 สร้างดัชนีครบในอีกโฟลเดอร์หนึ่ง แล้วเริ่มเว็บโดยตั้ง `TYPHOON_API_KEY` ใน environment ของ backend ใช้คีย์จาก [Typhoon Playground](https://playground.opentyphoon.ai/) ตัวอย่างนี้ใช้ Bash หรือ Zsh
