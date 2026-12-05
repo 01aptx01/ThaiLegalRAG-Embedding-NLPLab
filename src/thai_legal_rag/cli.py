@@ -6,6 +6,8 @@ import argparse
 import logging
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from .config import RunConfig
 
 
@@ -33,6 +35,7 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
     parser = _parser()
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")

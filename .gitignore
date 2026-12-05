@@ -6,6 +6,9 @@ __pycache__/
 .dist/
 build/
 dist/
+.env
+.env.*
+!.env.example
 .venv/
 venv/
 

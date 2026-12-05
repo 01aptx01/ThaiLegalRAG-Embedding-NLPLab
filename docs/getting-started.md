@@ -84,7 +84,15 @@ thai-legal-rag-web serve --index inference_index/sparse --device cpu
 thai-legal-rag run --mode test --retrieval-only
 ```
 
-หากต้องการสร้างคำตอบด้วย ให้ตั้ง `TYPHOON_API_KEY` แล้วละ `--retrieval-only` ระบบจะใช้ Typhoon API และขั้นตอนเดียวกับเว็บ
+หากต้องการสร้างคำตอบด้วย ให้สร้างไฟล์ `.env` ที่รากโปรเจกต์ (โฟลเดอร์เดียวกับ `pyproject.toml`) จาก `.env.example` แล้วใส่คีย์จริงในบรรทัด `TYPHOON_API_KEY=...` อย่าใส่ `--retrieval-only`. CLI จะโหลดไฟล์นี้โดยอัตโนมัติ ไม่ว่ารันจาก root หรือ `frontend/`:
+
+```powershell
+Copy-Item .env.example .env
+# เปิด .env แล้วแทน YOUR_KEY ด้วยคีย์จาก Typhoon Playground
+thai-legal-rag run --mode test
+```
+
+เก็บ `.env` ไว้ในเครื่องเท่านั้น ไฟล์นี้ถูกละเว้นจาก Git แล้ว หากมี `TYPHOON_API_KEY` ตั้งใน environment อยู่ ค่านั้นจะมีลำดับความสำคัญสูงกว่าค่าใน `.env`.
 
 คำสั่งทดลองยังสร้างเวกเตอร์ BGE-M3 ให้ครบทั้งคลัง แม้เปิด `--retrieval-only` ซึ่งข้ามเฉพาะการสร้างคำตอบ ถ้าต้องการลองบน CPU แบบสั้น ให้ใช้เส้นทางเปิดเว็บด้านบน ดูขั้นตอนทดสอบและรูปแบบผลที่ [การทดลองและการประเมินผล](evaluation.md)
 

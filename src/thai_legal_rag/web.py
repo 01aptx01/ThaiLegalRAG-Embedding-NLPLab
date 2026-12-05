@@ -17,6 +17,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
+from dotenv import load_dotenv
 
 from .device import DEVICES
 from .config import (
@@ -349,6 +350,7 @@ def create_app(
 
 
 def main(argv: list[str] | None = None) -> int:
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=False)
     parser = argparse.ArgumentParser(prog="thai-legal-rag-web")
     commands = parser.add_subparsers(dest="command", required=True)
     web_defaults = DEFAULT_WEB_CONFIG
