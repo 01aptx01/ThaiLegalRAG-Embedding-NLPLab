@@ -20,7 +20,6 @@ def run_generation(corpus, generation_questions, generation_retrieval, config, r
     if generator is None:
         raise ValueError(f"Set {DEFAULT_TYPHOON_API_CONFIG.api_key_env} to run generation")
     records = []
-    retrieval_config = RetrievalConfig(top_k=config.top_k, rank_k=config.rank_k)
     try:
         with (run_dir / "generation_rows.jsonl").open("w", encoding="utf-8", buffering=1) as log:
             for row in generation_retrieval.itertuples(index=False):
@@ -65,7 +64,9 @@ def evaluate_case(generator, question_id, question, reference_answer, method, ra
         'reference_answer': reference_answer,
         'answer': result['answer'], 'raw_answer': result['raw_answer'],
         'answer_issue': result['answer_issue'], 'gold_ids': gold, 'top_k_ids': selected,
+        'candidate_source_ids': result.get('candidate_source_ids', {}),
         'candidate_ids': result.get('candidate_ids', []), 'selected_ids': result.get('selected_ids', []),
+        'raw_selection': result.get('raw_selection'),
         'selection_ms': result.get('selection_ms'),
         'prompt_ids': included, 'omitted_ids': result['omitted_ids'], 'cited_ids': cited,
         'invalid_ids': result['invalid_ids'], 'valid_citations': len(cited),

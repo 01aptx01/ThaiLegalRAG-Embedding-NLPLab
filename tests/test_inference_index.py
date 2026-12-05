@@ -55,6 +55,7 @@ class InferenceIndexTests(unittest.TestCase):
             self.assertEqual(index.search("คำที่ไม่มี", "r1"), [])
             with self.assertRaises(ValueError):
                 index.search("สัญญา", "r4")
+            index.matrices["r3"]._mmap.close()
 
 
 if __name__ == "__main__":

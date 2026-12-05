@@ -15,7 +15,9 @@ class BenchmarkGenerationTests(unittest.TestCase):
         class Generator:
             def events(self, question, ids, corpus, cancelled):
                 yield {'type': 'result', 'raw_answer': 'คำตอบ [S00001]', 'prompt_ids': ids,
-                       'omitted_ids': [], 'input_tokens': 10, 'output_tokens': 5, 'generation_ms': 50}
+                       'omitted_ids': [], 'input_tokens': 10, 'output_tokens': 5, 'generation_ms': 50,
+                       'candidate_source_ids': {'1': 'S00001'}, 'candidate_ids': ['S00001'],
+                       'raw_selection': '[ 1 ]', 'selected_ids': ['S00001']}
             def verify_answer(self, question, answer, citations):
                 return False
             def close(self):
@@ -32,5 +34,9 @@ class BenchmarkGenerationTests(unittest.TestCase):
             self.assertEqual(record['answer_issue'], 'unsupported_answer')
             self.assertEqual(record['cited_ids'], [])
             self.assertEqual(record['raw_answer'], 'คำตอบ [S00001]')
+            self.assertEqual(record.get('candidate_source_ids'), {'1': 'S00001'})
+            self.assertEqual(record.get('candidate_ids'), ['S00001'])
+            self.assertEqual(record.get('raw_selection'), '[ 1 ]')
+            self.assertEqual(record.get('selected_ids'), ['S00001'])
             self.assertTrue((Path(directory) / 'review_template.csv').is_file())
             self.assertTrue(generator.closed)

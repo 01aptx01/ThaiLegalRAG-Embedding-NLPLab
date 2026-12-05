@@ -93,7 +93,7 @@ class SelectorModeTests(unittest.TestCase):
 
         def complete(messages, max_tokens):
             calls.append((messages, max_tokens))
-            content = "[S00001]" if max_tokens == config.selection_max_tokens else '{"answer":"ตอบได้","sources":[1]}'
+            content = "[1]" if max_tokens == config.selection_max_tokens else '{"answer":"ตอบได้","sources":[1]}'
             return Completion(content, "stop", 10, 5)
 
         outputs = {}

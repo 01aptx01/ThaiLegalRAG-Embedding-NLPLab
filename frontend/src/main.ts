@@ -18,7 +18,12 @@ type Run = {
   insufficient_data: boolean;
   answer_issue?: string;
   grounded_excerpt?: Evidence;
-  selection?: { candidates: string[]; selected: string[]; raw: string | null };
+  selection?: {
+    candidates: string[];
+    sources?: Record<string, string>;
+    selected: string[];
+    raw: string | null;
+  };
   legal_citations?: Evidence[];
   prompt_ids: string[];
   omitted_ids: string[];
@@ -133,7 +138,8 @@ function isEvidence(value: unknown): value is Evidence {
 const answerIssues = new Map([
   ["no_evidence", "ไม่มีตัวบทที่ใส่ในคำสั่งสำหรับสร้างคำตอบได้"],
   ["no_relevant_evidence", "โมเดลเลือกงดตอบ เพราะไม่พบตัวบทที่ตอบคำถามโดยตรง"],
-  ["invalid_selection", "โมเดลเลือกรหัสตัวบทที่ใช้ไม่ได้ หรือไม่ได้ระบุรหัสตัวบท"],
+  ["invalid_selection", "โมเดลส่งผลการเลือกตัวบทในรูปแบบที่อ่านไม่ได้"],
+  ["invalid_selection_source", "โมเดลเลือกหมายเลขที่ไม่มีในชุดตัวบทที่ได้รับ"],
   ["no_answer", "โมเดลไม่ได้สร้างเนื้อหาคำตอบที่ใช้ได้"],
   ["model_abstained", "โมเดลรายงานว่าหลักฐานไม่เพียงพอสำหรับตอบคำถาม"],
   ["missing_citations", "คำตอบจากโมเดลไม่มีรหัสอ้างอิงตัวบท"],
@@ -188,8 +194,10 @@ function inferenceOutput(run: Run): string {
 }
 function evidenceSelectionTrace(run: Run): string {
   if (!run.selection) return "";
-  const { candidates, selected, raw } = run.selection;
-  return `<span>ตัวบทที่ให้โมเดลเลือก</span><b>${esc(candidates.join(", ") || "—")}</b>
+  const { candidates, sources, selected, raw } = run.selection;
+  const numberedCandidates = Object.entries(sources ?? {}).map(([number, id]) => `[${number}] ${id}`);
+  const labels = numberedCandidates.length ? numberedCandidates : candidates;
+  return `<span>ตัวบทที่ให้โมเดลเลือก</span><b>${esc(labels.join(", ") || "—")}</b>
     <span>รหัสที่โมเดลเลือก</span><b>${esc(selected.join(", ") || "—")}</b>
     <span>ผลดิบจากการเลือก</span><b>${esc(raw || "—")}</b>`;
 }
@@ -433,8 +441,10 @@ function handleEvent(e: any) {
     r.answer_issue = typeof e.answer_issue === "string" ? e.answer_issue : undefined;
     r.grounded_excerpt = isEvidence(e.grounded_excerpt) ? e.grounded_excerpt : undefined;
     if (Array.isArray(e.candidate_ids) && Array.isArray(e.selected_ids)) {
+      const sources = e.candidate_source_ids;
       r.selection = {
         candidates: e.candidate_ids,
+        sources: sources && typeof sources === "object" && !Array.isArray(sources) ? sources : undefined,
         selected: e.selected_ids,
         raw: typeof e.raw_selection === "string" ? e.raw_selection : null,
       };
