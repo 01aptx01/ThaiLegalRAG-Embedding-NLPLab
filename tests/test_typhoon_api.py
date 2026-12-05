@@ -74,6 +74,20 @@ class TyphoonAPIWebTests(unittest.TestCase):
         self.assertIn("[1] ตัวบทมาตรา 1", prompt)
         self.assertIn("[5] ตัวบทมาตรา 5", prompt)
         self.assertNotIn("[S00001]", prompt)
+        answer_prompt = requests[1]["messages"][0]["content"]
+        self.assertIn('[1] ... มาตรา 824', answer_prompt)
+        self.assertIn('"sources": [1]', answer_prompt)
+
+    def test_verifier_accepts_yes_with_a_terminal_period_only(self):
+        config = replace(DEFAULT_TYPHOON_API_CONFIG, min_request_interval_seconds=0)
+
+        for response, expected in (("YES", True), ("YES.", True), ("YES. รองรับ", False), ("NO", False)):
+            with self.subTest(response=response):
+                with httpx.Client(transport=httpx.MockTransport(lambda request: completion(response))) as api:
+                    generator = typhoon_api.TyphoonAPIGenerator(api, Tokenizer(), 1024, config)
+                    self.assertEqual(generator.verify_answer("คำถาม", "คำตอบ [S00001]", [
+                        {"id": "S00001", "text": "ตัวบท"},
+                    ]), expected)
 
     def test_selector_distinguishes_abstention_malformed_and_unshown_sources(self):
         cases = (

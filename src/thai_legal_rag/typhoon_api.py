@@ -32,6 +32,9 @@ ANSWER_PROMPT = (
     'ให้ "answer" เป็นคำตอบสั้นที่ตอบทุกประเด็นพร้อมเงื่อนไขหรือข้อยกเว้นที่เกี่ยวข้อง '
     'และ "sources" เป็นรายการเลขจำนวนเต็มของตัวบทที่รองรับคำตอบโดยตรง '
     'ใช้เฉพาะเลขที่ให้มาและอย่าใส่รหัสอ้างอิงใน "answer" '
+    'ตัวอย่าง เมื่อหลักฐานเป็น [1] ... มาตรา 824 ให้ใส่ "sources": [1] ไม่ใช่เลขมาตรา 824 '
+    'ข้อความในหลักฐานที่ระบุว่า "(ยกเลิก)" หมายความว่าชุดข้อมูลระบุว่ามาตรานั้นถูกยกเลิกแล้ว ใช้ตอบคำถามเรื่องสถานะได้ '
+    'หากถามเนื้อหาก่อนยกเลิก ให้ตอบเมื่อมีข้อความตัวบทเดิมในหลักฐานเท่านั้น ถ้าไม่มี ให้คืนคำตอบว่างตามรูปแบบข้างต้น '
     'ถ้าหลักฐานตอบคำถามได้ไม่ครบ ให้คืน {"answer":"","sources":[]} '
     'ส่งเฉพาะ JSON โดยไม่ใส่ Markdown หรือคัดตัวบททั้งมาตรา'
 )
@@ -231,7 +234,7 @@ class TyphoonAPIGenerator:
         if self._token_count(messages) > self.config.max_input_tokens:
             return False
         completion = self._complete(messages, self.config.verification_max_tokens)
-        return completion.finish_reason != "length" and completion.text == "YES"
+        return completion.finish_reason != "length" and completion.text.strip() in {"YES", "YES."}
 
     def find_excerpt(self, question, candidate_ids, corpus, cancelled: Event):
         if not candidate_ids or cancelled.is_set():
