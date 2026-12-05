@@ -46,6 +46,111 @@ def completion(content, reason="stop"):
 
 @unittest.skipIf(TestClient is None, "web dependencies are not installed")
 class TyphoonAPIWebTests(unittest.TestCase):
+    def infer(self, index, respond):
+        config = replace(DEFAULT_TYPHOON_API_CONFIG, min_request_interval_seconds=0)
+        with httpx.Client(transport=httpx.MockTransport(respond)) as api:
+            generator = typhoon_api.TyphoonAPIGenerator(api, Tokenizer(), 1024, config)
+            with TestClient(create_app(index=index, generator=generator)) as client:
+                response = client.post("/api/infer", json={"question": "คำถาม", "methods": ["r1"]})
+        self.assertEqual(response.status_code, 200)
+        return [json.loads(line) for line in response.iter_lines()]
+
+    def test_selector_accepts_spaced_numeric_json_and_maps_to_statute(self):
+        requests = []
+
+        def respond(request):
+            requests.append(json.loads(request.content))
+            return completion(("[ 1 ]", '{"answer":"คำตอบจากหลักฐาน","sources":[1]}', "YES")[len(requests) - 1])
+
+        events = self.infer(Index(), respond)
+        self.assertEqual([event["type"] for event in events], ["retrieval", "result", "done"])
+        result = events[1]
+        self.assertEqual(result["selected_ids"], ["S00001"])
+        self.assertEqual(result["prompt_ids"], ["S00001"])
+        self.assertEqual([row["id"] for row in result["legal_citations"]], ["S00001"])
+        self.assertEqual(result["raw_selection"], "[ 1 ]")
+        self.assertEqual(result["candidate_source_ids"]["1"], "S00001")
+        prompt = requests[0]["messages"][1]["content"]
+        self.assertIn("[1] ตัวบทมาตรา 1", prompt)
+        self.assertIn("[5] ตัวบทมาตรา 5", prompt)
+        self.assertNotIn("[S00001]", prompt)
+
+    def test_selector_distinguishes_abstention_malformed_and_unshown_sources(self):
+        cases = (
+            ("[]", "no_relevant_evidence"),
+            ("[true]", "invalid_selection"),
+            ('["1"]', "invalid_selection"),
+            ("[1.0]", "invalid_selection"),
+            ("[1", "invalid_selection"),
+            ('{"sources":[1]}', "invalid_selection"),
+            ("[1, 99]", "invalid_selection_source"),
+        )
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                requests = []
+
+                def respond(request):
+                    requests.append(request)
+                    return completion(raw)
+
+                events = self.infer(Index(), respond)
+                self.assertEqual([event["type"] for event in events], ["retrieval", "result", "done"])
+                result = events[1]
+                self.assertEqual(result["answer_issue"], expected)
+                self.assertEqual(result["selected_ids"], [])
+                self.assertEqual(result["prompt_ids"], [])
+                self.assertIsNone(result["raw_answer"])
+                self.assertEqual(len(requests), 1)
+
+    def test_selector_preserves_rank_and_rejects_a_number_skipped_by_packing(self):
+        index = Index()
+        large = {**index.corpus["S00002"], "section_content": "ก" * typhoon_api.MAX_INPUT_TOKENS}
+        index.corpus = {**index.corpus, "S00002": large}
+        for raw, expected_ids, issue in (
+            ("[3, 1, 3]", ["S00001", "S00003"], None),
+            ("[2]", [], "invalid_selection_source"),
+        ):
+            with self.subTest(raw=raw):
+                requests = []
+
+                def respond(request):
+                    requests.append(json.loads(request.content))
+                    replies = (raw, '{"answer":"คำตอบจากหลักฐาน","sources":[2]}', "YES")
+                    return completion(replies[len(requests) - 1])
+
+                events = self.infer(index, respond)
+                self.assertEqual([event["type"] for event in events], ["retrieval", "result", "done"])
+                result = events[1]
+                self.assertEqual(result["selected_ids"], expected_ids)
+                self.assertEqual(result["prompt_ids"], expected_ids)
+                self.assertEqual(result["answer_issue"], issue)
+                self.assertEqual(result["candidate_source_ids"], {
+                    "1": "S00001", "3": "S00003", "4": "S00004", "5": "S00005",
+                })
+                self.assertIn("S00002", result["omitted_ids"])
+                self.assertNotIn("[2]", requests[0]["messages"][1]["content"])
+                if expected_ids:
+                    self.assertIn("[2] ตัวบทมาตรา 3", requests[1]["messages"][1]["content"])
+                    self.assertEqual([row["id"] for row in result["legal_citations"]], ["S00003"])
+                else:
+                    self.assertEqual(len(requests), 1)
+
+    def test_selector_skips_api_when_no_statute_fits(self):
+        index = Index()
+        index.corpus = {
+            sid: {**row, "section_content": "ก" * typhoon_api.MAX_INPUT_TOKENS}
+            for sid, row in index.corpus.items()
+        }
+
+        def respond(request):
+            self.fail("Typhoon was called with no evidence")
+
+        events = self.infer(index, respond)
+        self.assertEqual([event["type"] for event in events], ["retrieval", "result", "done"])
+        self.assertEqual(events[1]["answer_issue"], "no_evidence")
+        self.assertEqual(events[1].get("candidate_source_ids"), {})
+        self.assertIsNone(events[1]["raw_selection"])
+
     def test_custom_api_config_drives_request_endpoint_model_phase_cap_and_temperature(self):
         seen = []
         config = replace(
@@ -84,8 +189,9 @@ class TyphoonAPIWebTests(unittest.TestCase):
             limit = body["max_tokens"]
             if limit == 128:
                 content = body["messages"][1]["content"].split("ตัวบท\n", 1)[1]
-                self.assertEqual(content.count("[S"), 5)
-                return completion(content.split()[0])
+                for number in range(1, 6):
+                    self.assertIn(f"[{number}] ตัวบทมาตรา", content)
+                return completion("[1]")
             if limit == 32:
                 return completion("YES")
             if len(requests) == 2:
@@ -109,8 +215,8 @@ class TyphoonAPIWebTests(unittest.TestCase):
 
         def respond(request):
             messages = json.loads(request.content)["messages"]
-            self.assertNotIn("[S00001]", messages[1]["content"])
-            self.assertIn("[S00002]", messages[1]["content"])
+            self.assertNotIn("[1] ", messages[1]["content"])
+            self.assertIn("[2] ตัวบทมาตรา 2", messages[1]["content"])
             return httpx.Response(429)
 
         with httpx.Client(transport=httpx.MockTransport(respond)) as api:
