@@ -14,7 +14,7 @@ from .config import DEFAULT_TYPHOON_API_CONFIG, TyphoonAPIConfig
 from .generation import _CITATION_RE, _prompt_messages
 from .inference_generation import (
     EXCERPT_PROMPT, SELECTION_PROMPT, SOURCE_PROMPT, _NUMBER_LIST_RE, _is_abstention,
-    citation_audit, extract_answer_body, grounded_excerpt, resolve_draft,
+    extract_answer_body, grounded_excerpt, parse_selection, resolve_draft,
 )
 
 
@@ -32,6 +32,9 @@ ANSWER_PROMPT = (
     'ให้ "answer" เป็นคำตอบสั้นที่ตอบทุกประเด็นพร้อมเงื่อนไขหรือข้อยกเว้นที่เกี่ยวข้อง '
     'และ "sources" เป็นรายการเลขจำนวนเต็มของตัวบทที่รองรับคำตอบโดยตรง '
     'ใช้เฉพาะเลขที่ให้มาและอย่าใส่รหัสอ้างอิงใน "answer" '
+    'ตัวอย่าง เมื่อหลักฐานเป็น [1] ... มาตรา 824 ให้ใส่ "sources": [1] ไม่ใช่เลขมาตรา 824 '
+    'ข้อความในหลักฐานที่ระบุว่า "(ยกเลิก)" หมายความว่าชุดข้อมูลระบุว่ามาตรานั้นถูกยกเลิกแล้ว ใช้ตอบคำถามเรื่องสถานะได้ '
+    'หากถามเนื้อหาก่อนยกเลิก ให้ตอบเมื่อมีข้อความตัวบทเดิมในหลักฐานเท่านั้น ถ้าไม่มี ให้คืนคำตอบว่างตามรูปแบบข้างต้น '
     'ถ้าหลักฐานตอบคำถามได้ไม่ครบ ให้คืน {"answer":"","sources":[]} '
     'ส่งเฉพาะ JSON โดยไม่ใส่ Markdown หรือคัดตัวบททั้งมาตรา'
 )
@@ -152,29 +155,29 @@ class TyphoonAPIGenerator:
     def events(self, question, retrieved_ids, corpus, cancelled: Event):
         if cancelled.is_set():
             return
-        messages, candidate_ids, omitted = self._pack(
-            question, retrieved_ids, corpus, SELECTION_PROMPT, "\n\nรหัสตัวบทที่ตอบคำถาม:",
+        ranked_sources = {str(number): sid for number, sid in enumerate(retrieved_ids, 1)}
+        candidate_corpus = {number: corpus[sid] for number, sid in ranked_sources.items()}
+        messages, packed_numbers, omitted_numbers = self._pack(
+            question, ranked_sources, candidate_corpus, SELECTION_PROMPT, "\n\nหมายเลขตัวบทที่ตอบคำถาม:",
         )
+        candidate_source_ids = {number: ranked_sources[number] for number in packed_numbers}
+        candidate_ids = list(candidate_source_ids.values())
+        omitted = [ranked_sources[number] for number in omitted_numbers]
         started = perf_counter()
         selection = self._complete(messages, self.config.selection_max_tokens) if candidate_ids else None
         if cancelled.is_set():
             return
         selection_text = selection.text if selection else None
-        selected, invalid = citation_audit(selection_text, candidate_ids, corpus)
         selected_ids = []
-        selection_issue = "no_evidence"
+        selection_issue = None
         if selection is not None:
             if selection.finish_reason == "length":
                 raise TyphoonAPIError("Typhoon API ตอบขั้นเลือกหลักฐานไม่ครบภายในงบ token")
-            if _is_abstention(selection.text):
-                selection_issue = "no_relevant_evidence"
-            elif not selected or invalid:
-                selection_issue = "invalid_selection"
-            else:
-                selected_ids = [sid for sid in candidate_ids if sid in selected]
+            selected_ids, selection_issue = parse_selection(selection.text, candidate_source_ids)
 
         trace = {
             "candidate_ids": candidate_ids, "selected_ids": selected_ids, "raw_selection": selection_text,
+            "candidate_source_ids": candidate_source_ids,
             "selection_ms": (perf_counter() - started) * 1000 if candidate_ids else 0.0,
         }
         source_ids = {str(number): sid for number, sid in enumerate(selected_ids, 1)}
@@ -184,7 +187,7 @@ class TyphoonAPIGenerator:
         omitted += [source_ids[number] for number in omitted_numbers]
         if not included:
             yield {
-                **trace, "type": "result", "answer_issue": selection_issue,
+                **trace, "type": "result", "answer_issue": selection_issue or "no_evidence",
                 "raw_answer": None, "prompt_ids": [], "omitted_ids": omitted,
                 "input_tokens": 0, "output_tokens": 0, "generation_ms": 0.0, "ttft_ms": None,
             }
@@ -231,7 +234,7 @@ class TyphoonAPIGenerator:
         if self._token_count(messages) > self.config.max_input_tokens:
             return False
         completion = self._complete(messages, self.config.verification_max_tokens)
-        return completion.finish_reason != "length" and completion.text == "YES"
+        return completion.finish_reason != "length" and completion.text.strip() in {"YES", "YES."}
 
     def find_excerpt(self, question, candidate_ids, corpus, cancelled: Event):
         if not candidate_ids or cancelled.is_set():

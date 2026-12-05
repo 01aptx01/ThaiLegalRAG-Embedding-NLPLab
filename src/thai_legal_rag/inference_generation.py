@@ -11,8 +11,9 @@ from .generation import ABSTAIN_TEXT, _CITATION_RE
 
 SELECTION_PROMPT = (
     "เลือกเฉพาะตัวบทที่ตอบคำถามโดยตรง "
-    "ตอบเป็นรหัสในวงเล็บเหลี่ยมตามที่ปรากฏในตัวบทเท่านั้น "
-    "เลือกได้หลายรหัสหากต้องใช้ร่วมกัน ถ้าไม่มีตัวบทที่ตอบได้ ให้ตอบว่า หลักฐานไม่เพียงพอ"
+    "ตอบเป็น JSON array ของหมายเลขที่กำกับตัวบทเท่านั้น เช่น [1, 3] "
+    "ใช้เฉพาะหมายเลขที่ปรากฏในหลักฐาน ถ้าไม่มีตัวบทที่ตอบได้ ให้ตอบ [] "
+    "ส่งเฉพาะ JSON โดยไม่ใส่ Markdown หรือคำอธิบาย"
 )
 EXCERPT_PROMPT = (
     "Answer the question using the supplied evidence. First write the citation ID in brackets "
@@ -31,6 +32,22 @@ _SOURCE_LINE_RE = re.compile(
     r"^[ \t]*(?:sources?|source_ids|หลักฐาน|อ้างอิง)[ \t]*[:：][ \t]*(?P<numbers>\[[^\n]*\])[ \t]*$",
     flags=re.IGNORECASE | re.MULTILINE,
 )
+
+
+def parse_selection(raw: str, source_ids: Mapping[str, str]) -> tuple[list[str], str | None]:
+    """Resolve the selector's JSON numbers against the sources shown in its prompt."""
+    try:
+        numbers = json.loads(raw)
+    except ValueError:
+        return [], "invalid_selection"
+    if not isinstance(numbers, list) or any(type(number) is not int for number in numbers):
+        return [], "invalid_selection"
+    if not numbers:
+        return [], "no_relevant_evidence"
+    selected_numbers = {str(number) for number in numbers}
+    if not selected_numbers.issubset(source_ids):
+        return [], "invalid_selection_source"
+    return [sid for number, sid in source_ids.items() if number in selected_numbers], None
 
 
 def resolve_draft(raw: str, source_ids: Mapping[str, str]) -> tuple[str, bool]:

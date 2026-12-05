@@ -47,6 +47,7 @@ class InferenceGenerationTests(unittest.TestCase):
             '{"answer": "ครบ 15 ปี", "sources": [1, 2]}',
             '{"answer": "ครบ 15 ปี", "sources": [true]}',
             '{"answer": "ครบ 15 ปี", "sources": [-2]}',
+            '{"answer": "ครบ 15 ปี", "sources": [824]}',
             "ครบ 15 ปี [1, 2]",
         ):
             with self.subTest(raw=raw):
