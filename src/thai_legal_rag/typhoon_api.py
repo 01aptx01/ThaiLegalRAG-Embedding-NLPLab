@@ -59,6 +59,8 @@ class TyphoonAPIGenerator:
         tokenizer: Any,
         max_new_tokens: int,
         config: TyphoonAPIConfig = DEFAULT_TYPHOON_API_CONFIG,
+        *,
+        evidence_selection: bool = True,
     ):
         config.validate_max_new_tokens(max_new_tokens)
         self.client = client
@@ -66,6 +68,8 @@ class TyphoonAPIGenerator:
         self.max_new_tokens = max_new_tokens
         self.config = config
         self.model_id = config.model_id
+        self.evidence_selection = evidence_selection
+        self.api_calls = 0
         self._next_request_at = 0.0
 
     @classmethod
@@ -73,6 +77,8 @@ class TyphoonAPIGenerator:
         cls,
         max_new_tokens: int,
         config: TyphoonAPIConfig = DEFAULT_TYPHOON_API_CONFIG,
+        *,
+        evidence_selection: bool = True,
     ) -> TyphoonAPIGenerator | None:
         key = os.environ.get(config.api_key_env, "").strip()
         if not key:
@@ -86,7 +92,7 @@ class TyphoonAPIGenerator:
             headers={"Authorization": f"Bearer {key}"},
             timeout=httpx.Timeout(config.request_timeout_seconds, connect=config.connect_timeout_seconds),
         )
-        return cls(client, tokenizer, max_new_tokens, config)
+        return cls(client, tokenizer, max_new_tokens, config, evidence_selection=evidence_selection)
 
     def close(self) -> None:
         self.client.close()
@@ -119,6 +125,7 @@ class TyphoonAPIGenerator:
         if delay > 0:
             sleep(delay)
         self._next_request_at = perf_counter() + self.config.min_request_interval_seconds
+        self.api_calls += 1
         try:
             response = self.client.post(self.config.endpoint, json={
                 "model": self.model_id, "messages": messages, "max_tokens": max_tokens,
@@ -152,30 +159,39 @@ class TyphoonAPIGenerator:
     def events(self, question, retrieved_ids, corpus, cancelled: Event):
         if cancelled.is_set():
             return
-        messages, candidate_ids, omitted = self._pack(
-            question, retrieved_ids, corpus, SELECTION_PROMPT, "\n\nรหัสตัวบทที่ตอบคำถาม:",
-        )
-        started = perf_counter()
-        selection = self._complete(messages, self.config.selection_max_tokens) if candidate_ids else None
-        if cancelled.is_set():
-            return
-        selection_text = selection.text if selection else None
-        selected, invalid = citation_audit(selection_text, candidate_ids, corpus)
-        selected_ids = []
-        selection_issue = "no_evidence"
-        if selection is not None:
-            if selection.finish_reason == "length":
-                raise TyphoonAPIError("Typhoon API ตอบขั้นเลือกหลักฐานไม่ครบภายในงบ token")
-            if _is_abstention(selection.text):
-                selection_issue = "no_relevant_evidence"
-            elif not selected or invalid:
-                selection_issue = "invalid_selection"
-            else:
-                selected_ids = [sid for sid in candidate_ids if sid in selected]
+        if self.evidence_selection:
+            messages, candidate_ids, omitted = self._pack(
+                question, retrieved_ids, corpus, SELECTION_PROMPT, "\n\nรหัสตัวบทที่ตอบคำถาม:",
+            )
+            started = perf_counter()
+            selection = self._complete(messages, self.config.selection_max_tokens) if candidate_ids else None
+            if cancelled.is_set():
+                return
+            selection_text = selection.text if selection else None
+            selected, invalid = citation_audit(selection_text, candidate_ids, corpus)
+            selected_ids = []
+            selection_issue = "no_evidence"
+            if selection is not None:
+                if selection.finish_reason == "length":
+                    raise TyphoonAPIError("Typhoon API ตอบขั้นเลือกหลักฐานไม่ครบภายในงบ token")
+                if _is_abstention(selection.text):
+                    selection_issue = "no_relevant_evidence"
+                elif not selected or invalid:
+                    selection_issue = "invalid_selection"
+                else:
+                    selected_ids = [sid for sid in candidate_ids if sid in selected]
+            selection_ms = (perf_counter() - started) * 1000 if candidate_ids else 0.0
+        else:
+            candidate_ids = list(retrieved_ids)
+            selected_ids = candidate_ids.copy()
+            selection_text = None
+            selection_issue = "no_evidence"
+            selection_ms = 0.0
+            omitted = []
 
         trace = {
             "candidate_ids": candidate_ids, "selected_ids": selected_ids, "raw_selection": selection_text,
-            "selection_ms": (perf_counter() - started) * 1000 if candidate_ids else 0.0,
+            "selection_ms": selection_ms,
         }
         source_ids = {str(number): sid for number, sid in enumerate(selected_ids, 1)}
         numbered_corpus = {number: corpus[sid] for number, sid in source_ids.items()}

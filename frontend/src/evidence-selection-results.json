@@ -1,0 +1,21 @@
+{
+  "questionCount": 40,
+  "retrieverCount": 4,
+  "pairedCases": 160,
+  "select": {
+    "supported": 73,
+    "misleading": 28,
+    "partial": 14,
+    "abstain": 45
+  },
+  "direct": {
+    "supported": 92,
+    "misleading": 47,
+    "partial": 9,
+    "abstain": 12
+  },
+  "spotCheck": {
+    "reviewed": 20,
+    "agreement": 11
+  }
+}

@@ -1,6 +1,41 @@
 import "./evaluate.css";
+import evidenceSelection from "./evidence-selection-results.json";
 
 export type EvaluationRow = Record<string, unknown>;
+
+export function renderEvidenceSelection(): string {
+  // Frozen results from docs/evaluation-results/selector-ablation.md.
+  const { questionCount, retrieverCount, pairedCases, select, direct, spotCheck } = evidenceSelection;
+  const outcomes = [
+    ["supported", "ตอบถูกครบและมีหลักฐานรองรับ"],
+    ["misleading", "ตอบชวนเข้าใจผิดหรือขาดหลักฐานสำคัญ"],
+    ["partial", "ตอบถูกบางส่วน"],
+    ["abstain", "งดตอบ"],
+  ] as const;
+  const rows = outcomes.map(([key, label]) => {
+    const delta = direct[key] - select[key];
+    return `<tr><th scope="row">${label}</th><td>${select[key]}</td><td>${direct[key]}</td><td>${delta > 0 ? "+" : delta < 0 ? "−" : ""}${Math.abs(delta)}</td></tr>`;
+  }).join("");
+
+  return `<section class="card eval-card eval-selection" aria-labelledby="eval-selection-title">
+    <div class="card-title"><h2 id="eval-selection-title">ผลของการเลือกตัวบทก่อนตอบ</h2></div>
+    <p class="eval-selection-method">${questionCount} คำถาม × ${retrieverCount} Retriever รวม ${pairedCases} คู่เปรียบเทียบ ทั้งสองโหมดใช้ผลค้น 5 อันดับแรกชุดเดียวกัน โดย Select ให้โมเดลเลือกตัวบทก่อนตอบ ส่วน Direct ส่งผลค้นให้ขั้นสร้างคำตอบโดยตรง</p>
+    <table class="eval-selection-table" aria-label="จำนวนผลลัพธ์ของ Select และ Direct จาก ${pairedCases} คู่">
+      <thead><tr><th scope="col">ผลลัพธ์</th><th scope="col">Select</th><th scope="col">Direct</th><th scope="col">ผลต่าง<br><small>Direct − Select</small></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <p class="eval-selection-source">คะแนนจาก Typhoon โดยซ่อนชื่อโหมดที่สร้างคำตอบ</p>
+    <p class="eval-selection-decision"><strong>ใช้ Select เป็นค่าเริ่มต้น</strong> Direct เพิ่มคำตอบที่ถูกพร้อมหลักฐาน ${direct.supported - select.supported} เคส และเพิ่มคำตอบที่ชวนเข้าใจผิด ${direct.misleading - select.misleading} เคส สำหรับคำถามกฎหมาย เราจึงยอมให้ระบบงดตอบมากขึ้นเพื่อลดความเสี่ยงจากคำตอบที่อ้างตัวบทผิดเรื่องหรือข้ามเงื่อนไขสำคัญ</p>
+    <details class="eval-selection-details">
+      <summary>วิธีให้คะแนนและตัวอย่างคำตอบ</summary>
+      <p>Typhoon เทียบคำตอบกับเฉลยและตัวบทที่อ้าง โมเดลที่ให้คะแนนเป็นตัวเดียวกับที่สร้างคำตอบ เมื่อตรวจทานตัวอย่างด้วย AI อีกตัว ผลตรงกัน ${spotCheck.agreement} จาก ${spotCheck.reviewed} คำตอบ ตัวเลขนี้จึงใช้ประกอบการตัดสินใจในชุดทดลอง</p>
+      <ul>
+        <li>เมื่อถามว่าใครต้องเห็นชอบแบบสัญญาซื้อขายล่วงหน้า Direct ตอบว่าสำนักงาน ก.ล.ต. และอ้างมาตราที่รองรับ ส่วน Select งดตอบ</li>
+        <li>เมื่อถามผลของการจำนองด้วยวาจา Direct ตอบในทิศเดียวกับเฉลย แต่อ้างมาตราเรื่องมัดจำที่ไม่รองรับข้อสรุปนั้น ส่วน Select งดตอบ</li>
+      </ul>
+    </details>
+  </section>`;
+}
 
 const scorePattern = /^(recall|hit|ndcg|rr|mrr|map|precision|f1|accuracy|context_recall|context_precision|faithfulness|answer_relevance)(_|$)/i;
 const recallPattern = /^recall_at_(\d+)$/i;

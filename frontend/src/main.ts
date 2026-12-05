@@ -1,5 +1,5 @@
 import "./style.css";
-import { setEvaluationRows } from "./evaluate";
+import { renderEvidenceSelection, setEvaluationRows } from "./evaluate";
 type Method = { id: string; label: string };
 type Evidence = {
   id: string;
@@ -116,7 +116,10 @@ function compare() {
     )}</tbody></table></div><p class="footnote">คำถามใหม่ไม่มี reference อัตโนมัติ จึงไม่คำนวณ Hit@5 หรือ MRR</p></section></section>`;
 }
 function evaluate() {
-  return `${head("WORKSPACE / EVALUATE", "ประเมินผลการทดลอง", "ดูสรุป benchmark ที่ระบบตั้งค่าไว้และผลราย Retriever")}<section class="card eval-card"><div class="card-title"><div><h2>Benchmark summary</h2></div><span class="quiet-chip" id="eval-mode">กำลังโหลด</span></div><div id="eval-content" class="empty-state"><span class="empty-icon">◎</span><b>กำลังอ่านผลประเมิน</b></div></section><div class="notice-card eval-note"><b>แนวทางอ่านผล</b><p>การมี citation หรือพบ reference ไม่ได้ยืนยันว่าตัวบทสนับสนุนข้อสรุป ควรอ่านผล human review ควบคู่กัน</p></div>`;
+  return `${head("WORKSPACE / EVALUATE", "ประเมินผลการทดลอง", "ดูผลการเลือกตัวบทก่อนตอบและผลการค้นคืนราย Retriever")}
+    ${renderEvidenceSelection()}
+    <section class="card eval-card"><div class="card-title"><div><h2>Benchmark summary</h2></div><span class="quiet-chip" id="eval-mode">กำลังโหลด</span></div><div id="eval-content" class="empty-state"><span class="empty-icon">◎</span><b>กำลังอ่านผลประเมิน</b></div></section>
+    <div class="notice-card eval-note"><b>แนวทางอ่านผล</b><p>การมี citation หรือพบ reference ไม่ได้ยืนยันว่าตัวบทสนับสนุนข้อสรุป ควรอ่านผล human review ควบคู่กัน</p></div>`;
 }
 function historyPage() {
   return `${head("WORKSPACE / HISTORY", "ประวัติการใช้งาน", "รายการ inference และ comparison ที่เก็บไว้ใน session นี้เท่านั้น")}<section class="card history-card"><div class="section-head"><div><h2>รายการล่าสุด</h2><p class="muted">ประวัติจะหายเมื่อปิดหรือรีเฟรชหน้านี้</p></div><button class="btn-quiet" id="clear-history" ${history.length ? "" : "disabled"}>ล้างประวัติ</button></div>${history.length ? `<div class="history-list">${history.map((e) => `<article class="history-item"><div class="history-mark">${e.kind === "Compare" ? "▦" : "◈"}</div><div class="history-body"><b>${esc(e.question)}</b><small>${e.kind} · ${new Date(e.at).toLocaleString("th-TH")} · ${e.results.length} วิธี</small></div><span class="history-ok">เสร็จสิ้น</span></article>`).join("")}</div>` : `<div class="empty-state"><span class="empty-icon">◷</span><b>ยังไม่มีประวัติ</b><p>ผลการทำงานจะปรากฏในหน้านี้ระหว่าง session ปัจจุบัน</p><a class="textlink" href="#playground">เริ่มค้นคำถาม →</a></div>`}</section>`;

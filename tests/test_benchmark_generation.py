@@ -27,7 +27,7 @@ class BenchmarkGenerationTests(unittest.TestCase):
                                    'retrieved_ids': ['S00001'], 'gold_ids': ['S00001']}])
         with tempfile.TemporaryDirectory() as directory, patch('thai_legal_rag.benchmark_generation.TyphoonAPIGenerator.load', return_value=generator):
             run_generation(corpus, questions, retrieval, RunConfig(), directory)
-            record = json.loads((Path(directory) / 'generation_rows.jsonl').read_text())
+            record = json.loads((Path(directory) / 'generation_rows.jsonl').read_text(encoding='utf-8'))
             self.assertEqual(record['answer'], 'หลักฐานไม่เพียงพอ')
             self.assertEqual(record['answer_issue'], 'unsupported_answer')
             self.assertEqual(record['cited_ids'], [])
